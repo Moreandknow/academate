@@ -142,53 +142,8 @@ class TelegramController extends Controller
             return response()->json(['message' => 'Unauthorized webhook secret.'], 403);
         }
 
-        $message = $request->input('message');
-        if (! is_array($message) || empty($message['chat']['id'])) {
-            return response()->json(['ok' => true]);
-        }
+        $result = $this->bot->handleIncomingUpdate($request->all());
 
-        $chatId = (string) $message['chat']['id'];
-        $username = isset($message['from']['username']) ? '@'.$message['from']['username'] : null;
-        $text = trim((string) ($message['text'] ?? ''));
-
-        if (! preg_match('/^\/(?:link|start)\s+(ACA-\d{6}|[A-Za-z0-9\-]{6,64})/i', $text, $matches)) {
-            $this->bot->sendMessage($chatId, 'Kirim perintah <code>/link ACA-XXXXXX</code> dari menu Pengaturan Academate untuk menghubungkan akun Anda.');
-
-            return response()->json(['ok' => true]);
-        }
-
-        $tokenCode = strtoupper($matches[1]);
-        $linkToken = TelegramLinkToken::where('token', $tokenCode)
-            ->whereNull('used_at')
-            ->where('expires_at', '>', now())
-            ->first();
-
-        if (! $linkToken) {
-            $this->bot->sendMessage($chatId, 'Kode tautan tidak valid atau sudah kedaluwarsa. Silakan buat kode baru di Pengaturan Academate.');
-
-            return response()->json(['ok' => false, 'reason' => 'invalid_token']);
-        }
-
-        DB::transaction(function () use ($linkToken, $chatId, $username) {
-            TelegramConnection::where('telegram_chat_id', $chatId)
-                ->where('user_id', '!=', $linkToken->user_id)
-                ->delete();
-
-            TelegramConnection::updateOrCreate(
-                ['user_id' => $linkToken->user_id],
-                [
-                    'telegram_chat_id' => $chatId,
-                    'telegram_username' => $username,
-                    'is_active' => true,
-                    'connected_at' => now(),
-                ]
-            );
-
-            $linkToken->update(['used_at' => now()]);
-        });
-
-        $this->bot->sendMessage($chatId, 'Akun Academate Anda berhasil terhubung! Pengingat jadwal dan tenggat akan dikirim otomatis ke chat ini.');
-
-        return response()->json(['ok' => true]);
+        return response()->json($result);
     }
 }

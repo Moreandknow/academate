@@ -190,4 +190,36 @@ class ScheduleAndAssignmentTest extends TestCase
             ->assertJsonPath('data.0.completed_members', 1)
             ->assertJsonPath('data.0.total_members', 2);
     }
+
+    public function test_local_and_offset_datetimes_are_normalized_to_utc(): void
+    {
+        $owner = User::factory()->create(['timezone' => 'Asia/Jakarta']);
+
+        $classRes = $this->actingAs($owner)->postJson('/api/v1/classrooms', [
+            'name' => 'Pemrograman Web',
+            'lecturer_name' => 'Ir. Budi',
+            'class_code' => 'WEB-UTC',
+        ]);
+        $classId = $classRes->json('data.id');
+
+        // Explicit +07:00 offset
+        $this->actingAs($owner)->postJson('/api/v1/schedules', [
+            'class_id' => $classId,
+            'title' => 'Sesi Offset WIB',
+            'start_time' => '2030-01-15T18:00:00+07:00',
+            'end_time' => '2030-01-15T20:00:00+07:00',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.start_time', '2030-01-15T11:00:00.000000Z');
+
+        // Naive datetime without offset falls back to user's timezone (Asia/Jakarta = UTC+7)
+        $this->actingAs($owner)->postJson('/api/v1/schedules', [
+            'class_id' => $classId,
+            'title' => 'Sesi Naive WIB',
+            'start_time' => '2030-01-16 18:00:00',
+            'end_time' => '2030-01-16 20:00:00',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.start_time', '2030-01-16T11:00:00.000000Z');
+    }
 }

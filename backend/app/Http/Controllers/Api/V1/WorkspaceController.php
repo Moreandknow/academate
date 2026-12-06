@@ -12,7 +12,7 @@ use App\Models\WorkspaceMember;
 use App\Models\WorkspaceTask;
 use App\Services\PolymorphicAttachmentService;
 use App\Services\WorkspaceMetricsService;
-use Carbon\Carbon;
+use App\Support\DateTimeInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -165,7 +165,7 @@ class WorkspaceController extends Controller
                 'created_by' => $user->id,
                 'name' => $validated['name'],
                 'description' => $validated['description'] ?? null,
-                'due_date' => isset($validated['due_date']) ? Carbon::parse($validated['due_date']) : null,
+                'due_date' => isset($validated['due_date']) ? DateTimeInput::toUtc($validated['due_date'], $user) : null,
                 'is_private' => $validated['is_private'] ?? true,
             ]);
 
@@ -280,7 +280,7 @@ class WorkspaceController extends Controller
         ]);
 
         if (array_key_exists('due_date', $validated) && $validated['due_date'] !== null) {
-            $validated['due_date'] = Carbon::parse($validated['due_date']);
+            $validated['due_date'] = DateTimeInput::toUtc($validated['due_date'], $request->user());
         }
 
         $workspace->update($validated);

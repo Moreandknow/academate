@@ -10,6 +10,7 @@ use App\Models\Schedule;
 use App\Models\Task;
 use App\Models\WorkspaceTask;
 use App\Services\PolymorphicAttachmentService;
+use App\Support\DateTimeInput;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -112,8 +113,8 @@ class ScheduleController extends Controller
                 'category' => $validated['category'] ?? 'kuliah',
                 'location' => $validated['location'] ?? $classroom->default_location,
                 'description' => $validated['description'] ?? null,
-                'start_time' => Carbon::parse($validated['start_time']),
-                'end_time' => isset($validated['end_time']) ? Carbon::parse($validated['end_time']) : null,
+                'start_time' => DateTimeInput::toUtc($validated['start_time'], $user),
+                'end_time' => isset($validated['end_time']) ? DateTimeInput::toUtc($validated['end_time'], $user) : null,
                 'remind_before_minutes' => $remindMins,
             ]);
 
@@ -179,14 +180,23 @@ class ScheduleController extends Controller
             'remind_before_minutes' => ['sometimes', 'integer', 'min:0', 'max:1440'],
         ]);
 
+        $user = $request->user();
         $effectiveStart = isset($validated['start_time'])
-            ? Carbon::parse($validated['start_time'])
+            ? DateTimeInput::toUtc($validated['start_time'], $user)
             : $schedule->start_time;
 
-        if (! empty($validated['end_time']) && Carbon::parse($validated['end_time'])->lte($effectiveStart)) {
-            return response()->json([
-                'message' => 'Waktu selesai harus lebih besar dari waktu mulai.',
-            ], 422);
+        if (isset($validated['start_time'])) {
+            $validated['start_time'] = $effectiveStart;
+        }
+
+        if (! empty($validated['end_time'])) {
+            $effectiveEnd = DateTimeInput::toUtc($validated['end_time'], $user);
+            if ($effectiveEnd->lte($effectiveStart)) {
+                return response()->json([
+                    'message' => 'Waktu selesai harus lebih besar dari waktu mulai.',
+                ], 422);
+            }
+            $validated['end_time'] = $effectiveEnd;
         }
 
         $schedule->update($validated);

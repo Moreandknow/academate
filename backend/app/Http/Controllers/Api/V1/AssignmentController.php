@@ -11,7 +11,7 @@ use App\Models\Task;
 use App\Models\TaskCompletion;
 use App\Models\WorkspaceTask;
 use App\Services\PolymorphicAttachmentService;
-use Carbon\Carbon;
+use App\Support\DateTimeInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -208,7 +208,7 @@ class AssignmentController extends Controller
                 'created_by' => $user->id,
                 'title' => $validated['title'],
                 'description' => $validated['description'] ?? null,
-                'due_date' => Carbon::parse($validated['due_date']),
+                'due_date' => DateTimeInput::toUtc($validated['due_date'], $user),
                 'remind_h24' => $remindH24,
                 'remind_h3' => $remindH3,
             ]);
@@ -326,6 +326,10 @@ class AssignmentController extends Controller
             'remind_h24' => ['sometimes', 'boolean'],
             'remind_h3' => ['sometimes', 'boolean'],
         ]);
+
+        if (isset($validated['due_date'])) {
+            $validated['due_date'] = DateTimeInput::toUtc($validated['due_date'], $request->user());
+        }
 
         $task->update($validated);
 

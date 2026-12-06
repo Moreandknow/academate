@@ -190,4 +190,49 @@ class DashboardSearchNotificationTelegramTest extends TestCase
         $this->actingAs($user)->deleteJson('/api/v1/telegram/disconnect')->assertOk();
         $this->actingAs($user)->getJson('/api/v1/telegram/status')->assertJsonPath('data.is_connected', false);
     }
+
+    public function test_local_telegram_polling_command_links_user_account(): void
+    {
+        $user = User::factory()->create(['name' => 'Jennifer Laurent']);
+
+        $tokenRes = $this->actingAs($user)
+            ->postJson('/api/v1/telegram/link-token')
+            ->assertCreated();
+
+        $code = $tokenRes->json('data.token');
+
+        config()->set('services.telegram.bot_token', 'fake-bot-token');
+        Http::fake([
+            'https://api.telegram.org/*/getMe' => Http::response([
+                'ok' => true,
+                'result' => ['id' => 123, 'is_bot' => true, 'username' => 'AcademateTestBot'],
+            ], 200),
+            'https://api.telegram.org/*/getUpdates*' => Http::response([
+                'ok' => true,
+                'result' => [
+                    [
+                        'update_id' => 1001,
+                        'message' => [
+                            'chat' => ['id' => 555666777],
+                            'from' => ['username' => 'jennifer_poll'],
+                            'text' => "/link {$code}",
+                        ],
+                    ],
+                ],
+            ], 200),
+            'https://api.telegram.org/*/sendMessage' => Http::response([
+                'ok' => true,
+                'result' => ['message_id' => 2],
+            ], 200),
+        ]);
+
+        $this->artisan('academate:telegram-poll --once')->assertSuccessful();
+
+        $this->assertDatabaseHas('telegram_connections', [
+            'user_id' => $user->id,
+            'telegram_chat_id' => '555666777',
+            'telegram_username' => '@jennifer_poll',
+            'is_active' => true,
+        ]);
+    }
 }

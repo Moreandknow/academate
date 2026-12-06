@@ -20,3 +20,7 @@ node_modules/
 .output/
 dist/
 .cache/
+
+# Local API testing collections
+*.postman_collection.json
+*.postman_environment.json

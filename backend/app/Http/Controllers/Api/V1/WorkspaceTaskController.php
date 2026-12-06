@@ -10,7 +10,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use App\Models\WorkspaceTask;
 use App\Services\PolymorphicAttachmentService;
-use Carbon\Carbon;
+use App\Support\DateTimeInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,7 +59,7 @@ class WorkspaceTaskController extends Controller
                 'created_by' => $user->id,
                 'title' => $validated['title'],
                 'description' => $validated['description'] ?? null,
-                'due_date' => Carbon::parse($validated['due_date']),
+                'due_date' => DateTimeInput::toUtc($validated['due_date'], $user),
                 'weight' => $validated['weight'] ?? 1,
                 'status' => $status,
                 'completed_at' => $status === 'Done' ? now() : null,
@@ -131,7 +131,7 @@ class WorkspaceTaskController extends Controller
         }
 
         if (isset($validated['due_date'])) {
-            $validated['due_date'] = Carbon::parse($validated['due_date']);
+            $validated['due_date'] = DateTimeInput::toUtc($validated['due_date'], $request->user());
         }
 
         $previousStatus = $workspaceTask->status;
