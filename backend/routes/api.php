@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\V1\ClassMemberController;
 use App\Http\Controllers\Api\V1\ClassroomController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ScheduleController;
+use App\Http\Controllers\Api\V1\WorkspaceController;
+use App\Http\Controllers\Api\V1\WorkspaceTaskController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -56,6 +58,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/{classroom}/materials', [ClassMaterialController::class, 'store']);
 
             Route::get('/{classroom}/assignments', [AssignmentController::class, 'classroomIndex']);
+            Route::get('/{classroom}/groups', [WorkspaceController::class, 'classroomGroups']);
         });
 
         Route::prefix('materials')->group(function () {
@@ -80,6 +83,30 @@ Route::prefix('v1')->group(function () {
             Route::put('/{task}', [AssignmentController::class, 'update']);
             Route::patch('/{task}/progress', [AssignmentController::class, 'updateProgress']);
             Route::delete('/{task}', [AssignmentController::class, 'destroy']);
+        });
+
+        Route::prefix('workspaces')->group(function () {
+            Route::get('/', [WorkspaceController::class, 'index']);
+            Route::post('/', [WorkspaceController::class, 'store']);
+            Route::get('/{workspace}', [WorkspaceController::class, 'show']);
+            Route::put('/{workspace}', [WorkspaceController::class, 'update']);
+            Route::delete('/{workspace}', [WorkspaceController::class, 'destroy']);
+            Route::get('/{workspace}/kanban', [WorkspaceController::class, 'kanban']);
+
+            Route::get('/{workspace}/members', [WorkspaceController::class, 'members']);
+            Route::get('/{workspace}/invitable-members', [WorkspaceController::class, 'invitableMembers']);
+            Route::post('/{workspace}/members', [WorkspaceController::class, 'addMember']);
+            Route::patch('/{workspace}/members/{user}', [WorkspaceController::class, 'updateMemberRole']);
+            Route::delete('/{workspace}/members/{user}', [WorkspaceController::class, 'removeMember']);
+
+            Route::post('/{workspace}/tasks', [WorkspaceTaskController::class, 'store']);
+        });
+
+        Route::prefix('workspace-tasks')->group(function () {
+            Route::get('/{workspaceTask}', [WorkspaceTaskController::class, 'show']);
+            Route::put('/{workspaceTask}', [WorkspaceTaskController::class, 'update']);
+            Route::patch('/{workspaceTask}/status', [WorkspaceTaskController::class, 'updateStatus']);
+            Route::delete('/{workspaceTask}', [WorkspaceTaskController::class, 'destroy']);
         });
     });
 });

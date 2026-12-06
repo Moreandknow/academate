@@ -46,4 +46,9 @@ class Workspace extends Model
         return $this->belongsToMany(User::class, 'workspace_members', 'workspace_id', 'user_id')
             ->withPivot(['role', 'joined_at']);
     }
+
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(WorkspaceTask::class, 'workspace_id');
+    }
 }
