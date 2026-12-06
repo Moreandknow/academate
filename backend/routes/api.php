@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AssignmentController;
+use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ClassMaterialController;
 use App\Http\Controllers\Api\V1\ClassMemberController;
 use App\Http\Controllers\Api\V1\ClassroomController;
+use App\Http\Controllers\Api\V1\NoteController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ScheduleController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
@@ -107,6 +109,26 @@ Route::prefix('v1')->group(function () {
             Route::put('/{workspaceTask}', [WorkspaceTaskController::class, 'update']);
             Route::patch('/{workspaceTask}/status', [WorkspaceTaskController::class, 'updateStatus']);
             Route::delete('/{workspaceTask}', [WorkspaceTaskController::class, 'destroy']);
+        });
+
+        Route::prefix('notes')->group(function () {
+            Route::get('/', [NoteController::class, 'index']);
+            Route::post('/', [NoteController::class, 'store']);
+            Route::get('/{note}', [NoteController::class, 'show']);
+            Route::put('/{note}', [NoteController::class, 'update']);
+            Route::delete('/{note}', [NoteController::class, 'destroy']);
+            Route::post('/{note}/checklists', [NoteController::class, 'storeChecklist']);
+        });
+
+        Route::prefix('note-checklists')->group(function () {
+            Route::patch('/{checklist}', [NoteController::class, 'updateChecklist']);
+            Route::delete('/{checklist}', [NoteController::class, 'destroyChecklist']);
+        });
+
+        Route::prefix('attachments')->group(function () {
+            Route::post('/', [AttachmentController::class, 'store']);
+            Route::get('/{attachment}/download', [AttachmentController::class, 'download']);
+            Route::delete('/{attachment}', [AttachmentController::class, 'destroy']);
         });
     });
 });

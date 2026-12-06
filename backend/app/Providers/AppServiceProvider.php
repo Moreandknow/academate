@@ -10,6 +10,7 @@ use App\Models\Task;
 use App\Models\Workspace;
 use App\Models\WorkspaceTask;
 use App\Policies\ClassroomPolicy;
+use App\Policies\NotePolicy;
 use App\Policies\SchedulePolicy;
 use App\Policies\TaskPolicy;
 use App\Policies\WorkspacePolicy;
@@ -44,5 +45,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Workspace::class, WorkspacePolicy::class);
         Gate::policy(Schedule::class, SchedulePolicy::class);
         Gate::policy(Task::class, TaskPolicy::class);
+        Gate::policy(Note::class, NotePolicy::class);
     }
 }
