@@ -32,7 +32,7 @@ class AssignmentController extends Controller
         $filter = $request->query('filter', 'all');
         $totalMembers = ClassMember::where('class_id', $classroom->id)->count();
 
-        $tasks = $classroom->tasks()
+        $allTasks = $classroom->tasks()
             ->with([
                 'attachments',
                 'completions' => fn ($q) => $q->where('user_id', $user->id),
@@ -61,7 +61,9 @@ class AssignmentController extends Controller
                     'total_members' => $totalMembers,
                     'attachments' => $task->attachments,
                 ];
-            })
+            });
+
+        $tasks = $allTasks
             ->filter(fn (array $item) => match ($filter) {
                 'active' => $item['my_status'] !== 'done',
                 'done' => $item['my_status'] === 'done',
@@ -71,6 +73,11 @@ class AssignmentController extends Controller
 
         return response()->json([
             'data' => $tasks,
+            'counts' => [
+                'all' => $allTasks->count(),
+                'active' => $allTasks->where('my_status', '!=', 'done')->count(),
+                'done' => $allTasks->where('my_status', 'done')->count(),
+            ],
         ]);
     }
 
@@ -85,9 +92,8 @@ class AssignmentController extends Controller
             ->when($classId, fn ($q) => $q->where('class_id', (int) $classId))
             ->pluck('class_id');
 
-        $items = collect();
-
-        if ($tab !== 'group' && $classIds->isNotEmpty()) {
+        $classTasks = collect();
+        if ($classIds->isNotEmpty()) {
             $classTasks = Task::whereIn('class_id', $classIds)
                 ->when($search !== '', fn ($q) => $q->where(function ($sub) use ($search) {
                     $sub->where('title', 'like', "%{$search}%")
@@ -121,50 +127,55 @@ class AssignmentController extends Controller
                         'attachments' => $task->attachments,
                     ];
                 });
-
-            $items = $items->merge($classTasks);
         }
 
-        if ($tab !== 'class') {
-            $groupTasks = WorkspaceTask::where('assignee_id', $user->id)
-                ->when($classId, fn ($q) => $q->whereHas('workspace', fn ($w) => $w->where('class_id', (int) $classId)))
-                ->when($search !== '', fn ($q) => $q->where(function ($sub) use ($search) {
-                    $sub->where('title', 'like', "%{$search}%")
-                        ->orWhere('description', 'like', "%{$search}%");
-                }))
-                ->with(['workspace:id,class_id,name', 'workspace.classroom:id,name,class_code', 'attachments'])
-                ->get()
-                ->map(fn (WorkspaceTask $wt) => [
-                    'item_type' => 'WorkspaceTask',
-                    'id' => $wt->id,
-                    'class_id' => $wt->workspace?->class_id,
-                    'class_name' => $wt->workspace?->classroom?->name,
-                    'workspace_id' => $wt->workspace_id,
-                    'workspace_name' => $wt->workspace?->name,
-                    'title' => $wt->title,
-                    'description' => $wt->description,
-                    'due_date' => $wt->due_date?->toIso8601String(),
-                    'my_status' => match ($wt->status) {
-                        'Done' => 'done',
-                        'In Progress' => 'in_progress',
-                        default => 'todo',
-                    },
-                    'weight' => $wt->weight,
-                    'completed_at' => $wt->completed_at?->toIso8601String(),
-                    'attachments' => $wt->attachments,
-                ]);
+        $groupTasks = WorkspaceTask::where('assignee_id', $user->id)
+            ->when($classId, fn ($q) => $q->whereHas('workspace', fn ($w) => $w->where('class_id', (int) $classId)))
+            ->when($search !== '', fn ($q) => $q->where(function ($sub) use ($search) {
+                $sub->where('title', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
+            }))
+            ->with(['workspace:id,class_id,name', 'workspace.classroom:id,name,class_code', 'attachments'])
+            ->get()
+            ->map(fn (WorkspaceTask $wt) => [
+                'item_type' => 'WorkspaceTask',
+                'id' => $wt->id,
+                'class_id' => $wt->workspace?->class_id,
+                'class_name' => $wt->workspace?->classroom?->name,
+                'workspace_id' => $wt->workspace_id,
+                'workspace_name' => $wt->workspace?->name,
+                'title' => $wt->title,
+                'description' => $wt->description,
+                'due_date' => $wt->due_date?->toIso8601String(),
+                'my_status' => match ($wt->status) {
+                    'Done' => 'done',
+                    'In Progress' => 'in_progress',
+                    default => 'todo',
+                },
+                'weight' => $wt->weight,
+                'completed_at' => $wt->completed_at?->toIso8601String(),
+                'attachments' => $wt->attachments,
+            ]);
 
-            $items = $items->merge($groupTasks);
-        }
+        $allItems = $classTasks->merge($groupTasks);
 
-        $filtered = $items->filter(fn (array $item) => match ($tab) {
+        $filtered = $allItems->filter(fn (array $item) => match ($tab) {
             'active' => $item['my_status'] !== 'done',
+            'class' => $item['item_type'] === 'Task',
+            'group' => $item['item_type'] === 'WorkspaceTask',
             'done' => $item['my_status'] === 'done',
             default => true,
         })->sortBy('due_date')->values();
 
         return response()->json([
             'data' => $filtered,
+            'counts' => [
+                'all' => $allItems->count(),
+                'active' => $allItems->where('my_status', '!=', 'done')->count(),
+                'class' => $classTasks->count(),
+                'group' => $groupTasks->count(),
+                'done' => $allItems->where('my_status', 'done')->count(),
+            ],
         ]);
     }
 

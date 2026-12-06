@@ -119,6 +119,8 @@ class WorkspaceController extends Controller
                     'avg_progress_pct' => $avgProgress,
                     'assigned_tasks_count' => $assignedTasks->count(),
                     'completed_tasks_count' => $assignedTasks->where('status', 'Done')->count(),
+                    'in_progress_tasks_count' => $assignedTasks->where('status', 'In Progress')->count(),
+                    'todo_tasks_count' => $assignedTasks->where('status', 'To Do')->count(),
                 ],
                 'workspaces' => $items->values(),
             ],

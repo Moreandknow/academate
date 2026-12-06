@@ -89,10 +89,33 @@ class NoteController extends Controller
             $materials = $matQuery->get();
         }
 
+        $allAccessibleNotes = Note::query()
+            ->where(function ($q) use ($user, $userClassIds) {
+                $q->where('user_id', $user->id)
+                    ->orWhere(fn ($shared) => $shared->where('is_shared', true)->whereIn('class_id', $userClassIds));
+            })
+            ->when($classId, fn ($q) => $q->where('class_id', (int) $classId))
+            ->get(['id', 'user_id', 'is_shared']);
+
+        $materialsCount = $userClassIds->isNotEmpty()
+            ? ClassMaterial::whereIn('class_id', $userClassIds)
+                ->when($classId, fn ($q) => $q->where('class_id', (int) $classId))
+                ->count()
+            : 0;
+
+        $privateCount = $allAccessibleNotes->where('user_id', $user->id)->where('is_shared', false)->count();
+        $sharedCount = $allAccessibleNotes->where('is_shared', true)->count();
+
         return response()->json([
             'data' => [
                 'notes' => $notes,
                 'materials' => $materials,
+                'counts' => [
+                    'all' => $allAccessibleNotes->count() + $materialsCount,
+                    'private' => $privateCount,
+                    'shared' => $sharedCount,
+                    'materials' => $materialsCount,
+                ],
             ],
         ]);
     }

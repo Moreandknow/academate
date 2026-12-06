@@ -6,9 +6,13 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ClassMaterialController;
 use App\Http\Controllers\Api\V1\ClassMemberController;
 use App\Http\Controllers\Api\V1\ClassroomController;
+use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\NoteController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ScheduleController;
+use App\Http\Controllers\Api\V1\SearchController;
+use App\Http\Controllers\Api\V1\TelegramController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
 use App\Http\Controllers\Api\V1\WorkspaceTaskController;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +23,8 @@ Route::prefix('v1')->group(function () {
         'app' => config('app.name'),
         'laravel' => app()->version(),
     ]));
+
+    Route::post('/telegram/webhook', [TelegramController::class, 'webhook']);
 
     Route::prefix('auth')->group(function () {
         Route::post('/register', [AuthController::class, 'register']);
@@ -33,6 +39,23 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
+        Route::get('/search', [SearchController::class, 'index']);
+
+        Route::prefix('notifications')->group(function () {
+            Route::get('/', [NotificationController::class, 'index']);
+            Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
+            Route::patch('/{notification}/read', [NotificationController::class, 'markAsRead']);
+        });
+
+        Route::prefix('telegram')->group(function () {
+            Route::get('/status', [TelegramController::class, 'status']);
+            Route::post('/link-token', [TelegramController::class, 'createLinkToken']);
+            Route::put('/preferences', [TelegramController::class, 'updatePreferences']);
+            Route::post('/test', [TelegramController::class, 'sendTest']);
+            Route::delete('/disconnect', [TelegramController::class, 'disconnect']);
+        });
+
         Route::prefix('user')->group(function () {
             Route::get('/profile', [ProfileController::class, 'show']);
             Route::put('/profile', [ProfileController::class, 'update']);
@@ -43,6 +66,7 @@ Route::prefix('v1')->group(function () {
         Route::prefix('classrooms')->group(function () {
             Route::get('/', [ClassroomController::class, 'index']);
             Route::post('/', [ClassroomController::class, 'store']);
+            Route::get('/lookup', [ClassroomController::class, 'lookup']);
             Route::post('/join', [ClassroomController::class, 'join']);
 
             Route::get('/{classroom}', [ClassroomController::class, 'show']);

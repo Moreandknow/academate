@@ -59,11 +59,27 @@ class ClassMaterialController extends Controller
             ->latest()
             ->get();
 
+        $breakdown = $classroom->materials()
+            ->selectRaw("
+                COUNT(*) as all_count,
+                COUNT(CASE WHEN material_type = 'ppt' THEN 1 END) as ppt_count,
+                COUNT(CASE WHEN material_type = 'pdf' THEN 1 END) as pdf_count,
+                COUNT(CASE WHEN material_type = 'link' THEN 1 END) as link_count
+            ")
+            ->first();
+
         return response()->json([
             'data' => [
                 'materials' => $materials,
                 'topics' => $topics,
                 'shared_notes' => $sharedNotes,
+                'counts' => [
+                    'all' => (int) ($breakdown->all_count ?? 0) + $sharedNotes->count(),
+                    'ppt' => (int) ($breakdown->ppt_count ?? 0),
+                    'pdf' => (int) ($breakdown->pdf_count ?? 0),
+                    'link' => (int) ($breakdown->link_count ?? 0),
+                    'notes' => $sharedNotes->count(),
+                ],
             ],
         ]);
     }

@@ -65,8 +65,47 @@ class ClassroomController extends Controller
             'updated_at' => $classroom->updated_at,
         ]);
 
+        $allClasses = $user->classes()->get(['classes.id', 'classes.is_archived']);
+        $counts = [
+            'all' => $allClasses->filter(fn ($c) => ! $c->is_archived && ! $c->pivot->is_archived)->count(),
+            'owner' => $allClasses->filter(fn ($c) => $c->pivot->role === 'owner' && ! $c->is_archived && ! $c->pivot->is_archived)->count(),
+            'member' => $allClasses->filter(fn ($c) => $c->pivot->role === 'member' && ! $c->is_archived && ! $c->pivot->is_archived)->count(),
+            'archived' => $allClasses->filter(fn ($c) => $c->is_archived || $c->pivot->is_archived)->count(),
+        ];
+
         return response()->json([
             'data' => $classrooms,
+            'counts' => $counts,
+        ]);
+    }
+
+    public function lookup(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:15'],
+        ]);
+
+        $code = strtoupper(trim($validated['code']));
+        $classroom = Classroom::whereRaw('UPPER(class_code) = ?', [$code])
+            ->withCount('classMembers as members_count')
+            ->first();
+
+        if (! $classroom) {
+            return response()->json([
+                'message' => 'Kode undangan kelas tidak ditemukan.',
+            ], 404);
+        }
+
+        return response()->json([
+            'data' => [
+                'id' => $classroom->id,
+                'name' => $classroom->name,
+                'lecturer_name' => $classroom->lecturer_name,
+                'semester' => $classroom->semester,
+                'class_code' => $classroom->class_code,
+                'members_count' => $classroom->members_count,
+                'already_joined' => $request->user()->isClassMember($classroom),
+            ],
         ]);
     }
 
