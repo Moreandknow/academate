@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" fill="none" role="img" aria-labelledby="bannerTitleId bannerDescId">
+  <title id="bannerTitleId">Academate — Platform Manajemen Akademik &amp; Kolaborasi Mahasiswa</title>
+  <desc id="bannerDescId">Platform terpadu untuk jadwal perkuliahan berulang, papan Kanban kelompok berbobot, catatan Markdown TipTap, dan pengingat otomatis via Telegram Bot.</desc>
+
+  <defs>
+    <linearGradient id="bgGradId" x1="0" y1="0" x2="1200" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14161A"/>
+      <stop offset="50%" stop-color="#1B1E25"/>
+      <stop offset="100%" stop-color="#14161A"/>
+    </linearGradient>
+
+    <linearGradient id="auroraLineId" x1="120" y1="0" x2="1080" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00FFAA" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#00FFAA"/>
+      <stop offset="50%" stop-color="#4579F5"/>
+      <stop offset="78%" stop-color="#9C42F5"/>
+      <stop offset="100%" stop-color="#9C42F5" stop-opacity="0"/>
+    </linearGradient>
+
+    <radialGradient id="orbMintId" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00FFAA" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#00FFAA" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="orbBlueId" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4579F5" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#4579F5" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="orbVioletId" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#9C42F5" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#9C42F5" stop-opacity="0"/>
+    </radialGradient>
+
+    <pattern id="gridPatternId" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+
+    <clipPath id="cardClipId">
+      <rect x="2" y="2" width="1196" height="336" rx="24"/>
+    </clipPath>
+
+    <filter id="iconShadowId" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#090D14" flood-opacity="0.55"/>
+      <feDropShadow dx="0" dy="0" stdDeviation="14" flood-color="#4579F5" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <style>
+    .font-sans {
+      font-family: 'Montserrat', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    @keyframes pulseSlow {
+      0%, 100% { opacity: 0.85; }
+      50% { opacity: 1; }
+    }
+    @keyframes dotGlow {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+    .aurora-group {
+      animation: pulseSlow 6s ease-in-out infinite;
+    }
+    .status-dot {
+      animation: dotGlow 2.8s ease-in-out infinite;
+    }
+  </style>
+
+  <g clip-path="url(#cardClipId)">
+    <rect x="2" y="2" width="1196" height="336" rx="24" fill="url(#bgGradId)"/>
+    <rect x="2" y="2" width="1196" height="336" fill="url(#gridPatternId)"/>
+
+    <g class="aurora-group">
+      <circle cx="190" cy="60" r="240" fill="url(#orbMintId)"/>
+      <circle cx="600" cy="140" r="290" fill="url(#orbBlueId)"/>
+      <circle cx="1010" cy="280" r="250" fill="url(#orbVioletId)"/>
+    </g>
+
+    <rect x="120" y="2" width="960" height="2.5" fill="url(#auroraLineId)"/>
+  </g>
+
+  <rect x="2" y="2" width="1196" height="336" rx="24" stroke="#2E323D" stroke-width="2"/>
+
+  <g filter="url(#iconShadowId)" transform="translate(562, 36)">
+    <rect x="0" y="0" width="76" height="76" rx="20" fill="#FFFFFF"/>
+    <g transform="translate(10, 10) scale(0.4667)">
+      <path d="M60 12 L94 26 L60 39 L26 26 Z" fill="#1E3A8A"/>
+      <path d="M40 32 V43 C48 37 72 37 80 43 V32 L60 40 Z" fill="#1E3A8A"/>
+      <path d="M89 28 V46" stroke="#1E3A8A" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="89" cy="49" r="3.5" fill="#1E3A8A"/>
+      <path d="M60 38 C53 38 47 44 43 54 L23 96 C20 102 24 108 31 108 C36 108 40 105 43 99 L56 68 L60 58 Z" fill="#2563EB"/>
+      <path d="M60 38 C67 38 73 44 77 54 L97 96 C100 102 96 108 89 108 C84 108 80 105 77 99 L64 68 L60 58 Z" fill="#1D4ED8"/>
+      <path d="M60 69 L63 77 L71 80 L63 83 L60 91 L57 83 L49 80 L57 77 Z" fill="#F59E0B"/>
+      <path d="M34 68 C16 73 14 84 36 89 C58 94 94 87 103 75 C107 70 101 66 90 66" stroke="#38BDF8" stroke-width="6" stroke-linecap="round"/>
+    </g>
+  </g>
+
+  <text x="600" y="168" text-anchor="middle" class="font-sans" font-size="46" font-weight="800" fill="#FFFFFF" letter-spacing="-1">Academate</text>
+  <text x="600" y="205" text-anchor="middle" class="font-sans" font-size="17" font-weight="500" fill="#A5ABC0">
+    Kelola Kuliah, Tugas Kelompok &amp; Kontribusi Tim — Tanpa Drama.
+  </text>
+
+  <!-- Pill 1 -->
+  <g transform="translate(110, 248)">
+    <rect x="0" y="0" width="225" height="38" rx="19" fill="#212429" fill-opacity="0.92" stroke="#2E323D" stroke-width="1.5"/>
+    <circle cx="24" cy="19" r="4.5" fill="#4579F5" class="status-dot"/>
+    <text x="122" y="24" text-anchor="middle" class="font-sans" font-size="13" font-weight="600" fill="#D5D9E8">Jadwal Berulang</text>
+  </g>
+
+  <!-- Pill 2 -->
+  <g transform="translate(355, 248)">
+    <rect x="0" y="0" width="230" height="38" rx="19" fill="#212429" fill-opacity="0.92" stroke="#2E323D" stroke-width="1.5"/>
+    <circle cx="24" cy="19" r="4.5" fill="#00FFAA" class="status-dot"/>
+    <text x="125" y="24" text-anchor="middle" class="font-sans" font-size="13" font-weight="600" fill="#D5D9E8">Kanban Berbobot %</text>
+  </g>
+
+  <!-- Pill 3 -->
+  <g transform="translate(605, 248)">
+    <rect x="0" y="0" width="225" height="38" rx="19" fill="#212429" fill-opacity="0.92" stroke="#2E323D" stroke-width="1.5"/>
+    <circle cx="24" cy="19" r="4.5" fill="#9C42F5" class="status-dot"/>
+    <text x="122" y="24" text-anchor="middle" class="font-sans" font-size="13" font-weight="600" fill="#D5D9E8">Catatan TipTap</text>
+  </g>
+
+  <!-- Pill 4 -->
+  <g transform="translate(850, 248)">
+    <rect x="0" y="0" width="240" height="38" rx="19" fill="#212429" fill-opacity="0.92" stroke="#2E323D" stroke-width="1.5"/>
+    <circle cx="24" cy="19" r="4.5" fill="#00BBFF" class="status-dot"/>
+    <text x="130" y="24" text-anchor="middle" class="font-sans" font-size="13" font-weight="600" fill="#D5D9E8">Pengingat Telegram</text>
+  </g>
+</svg>
