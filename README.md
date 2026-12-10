@@ -60,7 +60,7 @@
 | ![Global Quick Search](docs/images/quick-search.png) | ![Telegram Reminder Settings](docs/images/telegram-reminders.png) |
 | Search across enrolled classrooms, uploaded materials, assignments, and shared notes from anywhere in the app. | Configure local timezone (`UTC+7` / `UTC+8` / `UTC+9`) and pair Telegram via short-lived token codes for automated alerts. |
 
-## Weighted Kanban Workflow
+## Weighted Kanban Workflow(.gif)
 
 Group projects often suffer from unclear task ownership and uneven workloads. In **Academate**, every Kanban card carries a point weight (`1–100 pts`). Moving tasks across columns dynamically recalculates completed team points and updates each member's contribution share in real time:
 
