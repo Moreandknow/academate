@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\ClassMember;
 use App\Models\Classroom;
+use App\Services\RecurringScheduleService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,9 @@ use Illuminate\Validation\Rule;
 
 class ClassroomController extends Controller
 {
+    public function __construct(
+        private readonly RecurringScheduleService $recurringSchedules,
+    ) {}
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -50,6 +54,16 @@ class ClassroomController extends Controller
             'default_location' => $classroom->default_location,
             'semester' => $classroom->semester,
             'schedule_summary' => $classroom->schedule_summary,
+            'schedule_day_of_week' => $classroom->schedule_day_of_week,
+            'schedule_start_clock' => $classroom->schedule_start_clock,
+            'schedule_end_clock' => $classroom->schedule_end_clock,
+            'schedule_time_slot' => $classroom->schedule_time_slot,
+            'semester_start_date' => $classroom->semester_start_date?->format('Y-m-d'),
+            'total_meetings' => $classroom->total_meetings,
+            'initial_mode' => $classroom->initial_mode,
+            'initial_mode_weeks' => $classroom->initial_mode_weeks,
+            'slot_config_start' => $classroom->slot_config_start,
+            'slot_config_minutes' => $classroom->slot_config_minutes,
             'description' => $classroom->description,
             'class_code' => $classroom->class_code,
             'owner_id' => $classroom->owner_id,
@@ -111,6 +125,8 @@ class ClassroomController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $generateSchedule = $request->boolean('generate_schedule');
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'lecturer_name' => ['required', 'string', 'max:255'],
@@ -119,20 +135,75 @@ class ClassroomController extends Controller
             'schedule_summary' => ['nullable', 'string', 'max:150'],
             'description' => ['nullable', 'string'],
             'class_code' => ['nullable', 'string', 'max:15', 'unique:classes,class_code'],
+            'generate_schedule' => ['nullable', 'boolean'],
+            'schedule_day_of_week' => ['nullable', 'integer', 'between:1,7'],
+            'schedule_start_clock' => ['nullable', 'date_format:H:i', Rule::requiredIf($generateSchedule)],
+            'schedule_end_clock' => ['nullable', 'date_format:H:i'],
+            'schedule_time_slot' => ['nullable', 'string', 'max:30'],
+            'semester_start_date' => ['nullable', 'date', Rule::requiredIf($generateSchedule)],
+            'total_meetings' => ['nullable', 'integer', 'between:1,32'],
+            'initial_mode' => ['nullable', Rule::in(['offline', 'online', 'tbd'])],
+            'initial_mode_weeks' => ['nullable', 'integer', 'between:0,32'],
+            'slot_config_start' => ['nullable', 'date_format:H:i'],
+            'slot_config_minutes' => ['nullable', 'integer', 'between:15,180'],
+            'remind_before_minutes' => ['nullable', 'integer', 'between:0,1440'],
         ]);
+
+        if (
+            ! empty($validated['schedule_start_clock'])
+            && ! empty($validated['schedule_end_clock'])
+            && $validated['schedule_end_clock'] <= $validated['schedule_start_clock']
+        ) {
+            return response()->json([
+                'message' => 'Jam selesai jadwal rutin harus lebih besar dari jam mulai.',
+            ], 422);
+        }
 
         $user = $request->user();
         $code = isset($validated['class_code'])
             ? strtoupper(trim($validated['class_code']))
             : $this->generateUniqueCode();
 
-        $classroom = DB::transaction(function () use ($validated, $user, $code) {
+        $dayOfWeek = $validated['schedule_day_of_week'] ?? null;
+        if (! $dayOfWeek && ! empty($validated['semester_start_date'])) {
+            $dayOfWeek = \Carbon\Carbon::parse($validated['semester_start_date'])->dayOfWeekIso;
+        }
+
+        $summaryText = $validated['schedule_summary'] ?? null;
+        if (blank($summaryText) && $dayOfWeek && ! empty($validated['schedule_start_clock'])) {
+            $summaryText = $this->recurringSchedules->formatScheduleSummary(
+                (int) $dayOfWeek,
+                $validated['schedule_start_clock'],
+                $validated['schedule_end_clock'] ?? null,
+                $validated['schedule_time_slot'] ?? null,
+                $user->timezone ?: 'Asia/Jakarta',
+            );
+        }
+
+        [$classroom, $generatedCount] = DB::transaction(function () use (
+            $validated,
+            $user,
+            $code,
+            $generateSchedule,
+            $dayOfWeek,
+            $summaryText
+        ) {
             $classroom = Classroom::create([
                 'name' => $validated['name'],
                 'lecturer_name' => $validated['lecturer_name'],
                 'default_location' => $validated['default_location'] ?? null,
                 'semester' => $validated['semester'] ?? 'Ganjil 2026/2027',
-                'schedule_summary' => $validated['schedule_summary'] ?? null,
+                'schedule_summary' => $summaryText,
+                'schedule_day_of_week' => $dayOfWeek,
+                'schedule_start_clock' => $validated['schedule_start_clock'] ?? null,
+                'schedule_end_clock' => $validated['schedule_end_clock'] ?? null,
+                'schedule_time_slot' => $validated['schedule_time_slot'] ?? null,
+                'semester_start_date' => $validated['semester_start_date'] ?? null,
+                'total_meetings' => $generateSchedule ? ($validated['total_meetings'] ?? 14) : ($validated['total_meetings'] ?? null),
+                'initial_mode' => $generateSchedule ? ($validated['initial_mode'] ?? 'tbd') : ($validated['initial_mode'] ?? null),
+                'initial_mode_weeks' => $validated['initial_mode_weeks'] ?? null,
+                'slot_config_start' => $validated['slot_config_start'] ?? '07:30',
+                'slot_config_minutes' => $validated['slot_config_minutes'] ?? 60,
                 'description' => $validated['description'] ?? null,
                 'class_code' => $code,
                 'owner_id' => $user->id,
@@ -144,12 +215,24 @@ class ClassroomController extends Controller
                 ['role' => 'owner', 'is_archived' => false, 'joined_at' => now()]
             );
 
-            return $classroom;
+            $generatedCount = $generateSchedule
+                ? $this->recurringSchedules->generateForClassroom(
+                    $classroom,
+                    $user,
+                    false,
+                    (int) ($validated['remind_before_minutes'] ?? 30),
+                )
+                : 0;
+
+            return [$classroom, $generatedCount];
         });
 
         return response()->json([
-            'message' => 'Ruang kelas berhasil dibuat.',
-            'data' => $classroom->loadCount(['classMembers as members_count', 'materials']),
+            'message' => $generatedCount > 0
+                ? "Ruang kelas berhasil dibuat dengan {$generatedCount} jadwal pertemuan otomatis."
+                : 'Ruang kelas berhasil dibuat.',
+            'data' => $classroom->loadCount(['classMembers as members_count', 'materials', 'schedules']),
+            'generated_schedules_count' => $generatedCount,
         ], 201);
     }
 
@@ -244,6 +327,7 @@ class ClassroomController extends Controller
             'data' => [
                 'classroom' => $classroom,
                 'my_role' => $user->classRole($classroom),
+                'schedule_mode_counts' => $this->recurringSchedules->modeCountsForClassroom($classroom),
                 'material_breakdown' => [
                     'ppt' => (int) ($materialBreakdown->ppt_count ?? 0),
                     'pdf' => (int) ($materialBreakdown->pdf_count ?? 0),
@@ -252,6 +336,113 @@ class ClassroomController extends Controller
                 'upcoming_schedules' => $upcomingSchedules,
                 'recent_materials' => $recentMaterials,
                 'recent_tasks' => $recentTasks,
+            ],
+        ]);
+    }
+
+    public function schedules(Request $request, Classroom $classroom): JsonResponse
+    {
+        Gate::authorize('view', $classroom);
+
+        $user = $request->user();
+        $scope = $request->query('scope', 'all');
+        $mode = $request->query('mode');
+
+        $query = $classroom->schedules()
+            ->with(['classroom:id,name,class_code,default_location,owner_id', 'creator:id,name,nim', 'attachments'])
+            ->orderBy('start_time');
+
+        if ($scope === 'upcoming') {
+            $tz = $user->timezone ?: 'Asia/Jakarta';
+            $query->where('start_time', '>=', now($tz)->startOfDay()->utc());
+        }
+
+        if (in_array($mode, ['offline', 'online', 'tbd'], true)) {
+            $query->where('delivery_mode', $mode);
+        }
+
+        $items = $query->get()->map(function ($schedule) use ($user) {
+            $schedule->setAttribute('can_edit', $user->can('update', $schedule));
+
+            return $schedule;
+        });
+
+        return response()->json([
+            'data' => $items,
+            'counts' => $this->recurringSchedules->modeCountsForClassroom($classroom),
+            'my_role' => $user->classRole($classroom),
+            'default_location' => $classroom->default_location,
+        ]);
+    }
+
+    public function generateSchedules(Request $request, Classroom $classroom): JsonResponse
+    {
+        Gate::authorize('update', $classroom);
+
+        $validated = $request->validate([
+            'schedule_day_of_week' => ['nullable', 'integer', 'between:1,7'],
+            'schedule_start_clock' => ['required', 'date_format:H:i'],
+            'schedule_end_clock' => ['nullable', 'date_format:H:i'],
+            'schedule_time_slot' => ['nullable', 'string', 'max:30'],
+            'semester_start_date' => ['required', 'date'],
+            'total_meetings' => ['required', 'integer', 'between:1,32'],
+            'initial_mode' => ['required', Rule::in(['offline', 'online', 'tbd'])],
+            'initial_mode_weeks' => ['nullable', 'integer', 'between:0,32'],
+            'slot_config_start' => ['nullable', 'date_format:H:i'],
+            'slot_config_minutes' => ['nullable', 'integer', 'between:15,180'],
+            'remind_before_minutes' => ['nullable', 'integer', 'between:0,1440'],
+            'replace_future_recurring' => ['nullable', 'boolean'],
+        ]);
+
+        if (
+            ! empty($validated['schedule_end_clock'])
+            && $validated['schedule_end_clock'] <= $validated['schedule_start_clock']
+        ) {
+            return response()->json([
+                'message' => 'Jam selesai jadwal rutin harus lebih besar dari jam mulai.',
+            ], 422);
+        }
+
+        $user = $request->user();
+        $dayOfWeek = (int) ($validated['schedule_day_of_week']
+            ?? \Carbon\Carbon::parse($validated['semester_start_date'])->dayOfWeekIso);
+        $replaceFuture = $request->boolean('replace_future_recurring', true);
+
+        $generatedCount = DB::transaction(function () use ($classroom, $validated, $user, $dayOfWeek, $replaceFuture) {
+            $classroom->update([
+                'schedule_day_of_week' => $dayOfWeek,
+                'schedule_start_clock' => $validated['schedule_start_clock'],
+                'schedule_end_clock' => $validated['schedule_end_clock'] ?? null,
+                'schedule_time_slot' => $validated['schedule_time_slot'] ?? null,
+                'semester_start_date' => $validated['semester_start_date'],
+                'total_meetings' => (int) $validated['total_meetings'],
+                'initial_mode' => $validated['initial_mode'],
+                'initial_mode_weeks' => $validated['initial_mode_weeks'] ?? null,
+                'slot_config_start' => $validated['slot_config_start'] ?? ($classroom->slot_config_start ?: '07:30'),
+                'slot_config_minutes' => $validated['slot_config_minutes'] ?? ($classroom->slot_config_minutes ?: 60),
+                'schedule_summary' => $this->recurringSchedules->formatScheduleSummary(
+                    $dayOfWeek,
+                    $validated['schedule_start_clock'],
+                    $validated['schedule_end_clock'] ?? null,
+                    $validated['schedule_time_slot'] ?? null,
+                    $user->timezone ?: 'Asia/Jakarta',
+                ),
+            ]);
+
+            return $this->recurringSchedules->generateForClassroom(
+                $classroom->fresh(),
+                $user,
+                $replaceFuture,
+                (int) ($validated['remind_before_minutes'] ?? 30),
+            );
+        });
+
+        return response()->json([
+            'message' => "{$generatedCount} jadwal pertemuan berhasil dibuat otomatis.",
+            'data' => [
+                'classroom' => $classroom->fresh()->loadCount(['classMembers as members_count', 'materials', 'schedules']),
+                'generated_count' => $generatedCount,
+                'counts' => $this->recurringSchedules->modeCountsForClassroom($classroom),
             ],
         ]);
     }

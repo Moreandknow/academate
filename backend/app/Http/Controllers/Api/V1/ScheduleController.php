@@ -86,11 +86,13 @@ class ScheduleController extends Controller
         $validated = $request->validate([
             'class_id' => ['required', 'integer', 'exists:classes,id'],
             'title' => ['required', 'string', 'max:255'],
-            'category' => ['nullable', Rule::in(['kuliah', 'praktikum', 'ujian', 'diskusi', 'lainnya'])],
+            'category' => ['nullable', Rule::in(['kuliah', 'pengganti', 'praktikum', 'ujian', 'diskusi', 'lainnya'])],
+            'delivery_mode' => ['nullable', Rule::in(['offline', 'online', 'tbd'])],
             'location' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'start_time' => ['required', 'date'],
             'end_time' => ['nullable', 'date', 'after:start_time'],
+            'time_slot_label' => ['nullable', 'string', 'max:30'],
             'remind_before_minutes' => ['nullable', 'integer', 'min:0', 'max:1440'],
             'files' => ['nullable', 'array'],
             'files.*' => ['file', 'mimes:ppt,pptx,pdf', 'max:25600'],
@@ -104,17 +106,22 @@ class ScheduleController extends Controller
 
         $user = $request->user();
         $remindMins = $validated['remind_before_minutes'] ?? 30;
+        $deliveryMode = $validated['delivery_mode'] ?? 'tbd';
+        $resolvedLocation = $validated['location'] ?? ($deliveryMode === 'offline' ? $classroom->default_location : null);
 
-        $schedule = DB::transaction(function () use ($request, $validated, $classroom, $user, $remindMins) {
+        $schedule = DB::transaction(function () use ($request, $validated, $classroom, $user, $remindMins, $deliveryMode, $resolvedLocation) {
             $schedule = Schedule::create([
                 'class_id' => $classroom->id,
                 'created_by' => $user->id,
                 'title' => $validated['title'],
                 'category' => $validated['category'] ?? 'kuliah',
-                'location' => $validated['location'] ?? $classroom->default_location,
+                'delivery_mode' => $deliveryMode,
+                'location' => $resolvedLocation,
                 'description' => $validated['description'] ?? null,
                 'start_time' => DateTimeInput::toUtc($validated['start_time'], $user),
                 'end_time' => isset($validated['end_time']) ? DateTimeInput::toUtc($validated['end_time'], $user) : null,
+                'time_slot_label' => $validated['time_slot_label'] ?? null,
+                'is_recurring' => false,
                 'remind_before_minutes' => $remindMins,
             ]);
 
@@ -153,16 +160,19 @@ class ScheduleController extends Controller
 
         return response()->json([
             'message' => 'Jadwal berhasil ditambahkan.',
-            'data' => $schedule->load(['classroom:id,name,class_code', 'attachments']),
+            'data' => $schedule->load(['classroom:id,name,class_code,default_location,owner_id', 'attachments']),
         ], 201);
     }
 
-    public function show(Schedule $schedule): JsonResponse
+    public function show(Request $request, Schedule $schedule): JsonResponse
     {
         Gate::authorize('view', $schedule);
 
+        $schedule->load(['classroom:id,name,class_code,default_location,owner_id', 'creator:id,name,nim', 'attachments']);
+        $schedule->setAttribute('can_edit', $request->user()->can('update', $schedule));
+
         return response()->json([
-            'data' => $schedule->load(['classroom:id,name,class_code', 'creator:id,name,nim', 'attachments']),
+            'data' => $schedule,
         ]);
     }
 
@@ -172,11 +182,13 @@ class ScheduleController extends Controller
 
         $validated = $request->validate([
             'title' => ['sometimes', 'required', 'string', 'max:255'],
-            'category' => ['sometimes', 'required', Rule::in(['kuliah', 'praktikum', 'ujian', 'diskusi', 'lainnya'])],
+            'category' => ['sometimes', 'required', Rule::in(['kuliah', 'pengganti', 'praktikum', 'ujian', 'diskusi', 'lainnya'])],
+            'delivery_mode' => ['sometimes', Rule::in(['offline', 'online', 'tbd'])],
             'location' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'start_time' => ['sometimes', 'required', 'date'],
             'end_time' => ['nullable', 'date'],
+            'time_slot_label' => ['nullable', 'string', 'max:30'],
             'remind_before_minutes' => ['sometimes', 'integer', 'min:0', 'max:1440'],
         ]);
 
@@ -200,10 +212,52 @@ class ScheduleController extends Controller
         }
 
         $schedule->update($validated);
+        $fresh = $schedule->fresh()->load(['classroom:id,name,class_code,default_location,owner_id', 'creator:id,name,nim', 'attachments']);
+        $fresh->setAttribute('can_edit', $user->can('update', $fresh));
 
         return response()->json([
             'message' => 'Jadwal berhasil diperbarui.',
-            'data' => $schedule->fresh()->load(['classroom:id,name,class_code', 'attachments']),
+            'data' => $fresh,
+        ]);
+    }
+
+    public function updateMode(Request $request, Schedule $schedule): JsonResponse
+    {
+        Gate::authorize('updateMode', $schedule);
+
+        $validated = $request->validate([
+            'delivery_mode' => ['required', Rule::in(['offline', 'online', 'tbd'])],
+            'location' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
+
+        $schedule->load('classroom:id,name,class_code,default_location,owner_id');
+        $nextMode = $validated['delivery_mode'];
+        $defaultLoc = $schedule->classroom?->default_location;
+        $currentLoc = $schedule->location;
+
+        if ($request->has('location')) {
+            $nextLocation = $validated['location'];
+        } elseif ($nextMode === 'offline') {
+            $nextLocation = (blank($currentLoc) || str_starts_with(strtolower((string) $currentLoc), 'http'))
+                ? $defaultLoc
+                : $currentLoc;
+        } else {
+            $nextLocation = ($currentLoc && $defaultLoc && $currentLoc === $defaultLoc)
+                ? null
+                : $currentLoc;
+        }
+
+        $schedule->update([
+            'delivery_mode' => $nextMode,
+            'location' => $nextLocation,
+        ]);
+
+        $fresh = $schedule->fresh()->load(['classroom:id,name,class_code,default_location,owner_id', 'creator:id,name,nim', 'attachments']);
+        $fresh->setAttribute('can_edit', $request->user()->can('update', $fresh));
+
+        return response()->json([
+            'message' => 'Status pertemuan berhasil diperbarui.',
+            'data' => $fresh,
         ]);
     }
 
@@ -235,27 +289,41 @@ class ScheduleController extends Controller
         $items = collect();
 
         if (in_array($filter, ['all', 'kuliah'], true) && $classIds->isNotEmpty()) {
+            $ownerClassIds = ClassMember::where('user_id', $userId)
+                ->where('role', 'owner')
+                ->pluck('class_id')
+                ->all();
+
             $schedules = Schedule::whereIn('class_id', $classIds)
                 ->whereBetween('start_time', [$start, $end])
                 ->when($scheduleCategory, fn ($q) => $q->where('category', $scheduleCategory))
-                ->with(['classroom:id,name,class_code', 'attachments'])
+                ->with(['classroom:id,name,class_code,default_location,owner_id', 'attachments'])
                 ->get()
-                ->map(fn (Schedule $s) => [
-                    'item_type' => 'Schedule',
-                    'sub_category' => $s->category,
-                    'item_id' => $s->id,
-                    'class_id' => $s->class_id,
-                    'class_name' => $s->classroom?->name,
-                    'workspace_id' => null,
-                    'workspace_name' => null,
-                    'title' => $s->title,
-                    'location' => $s->location,
-                    'event_time' => $s->start_time?->toIso8601String(),
-                    'end_time' => $s->end_time?->toIso8601String(),
-                    'remind_before_minutes' => $s->remind_before_minutes,
-                    'user_status' => 'scheduled',
-                    'attachments' => $s->attachments,
-                ]);
+                ->map(function (Schedule $s) use ($userId, $ownerClassIds) {
+                    $isOwner = in_array($s->class_id, $ownerClassIds, true);
+
+                    return [
+                        'item_type' => 'Schedule',
+                        'sub_category' => $s->category,
+                        'delivery_mode' => $s->delivery_mode ?: 'tbd',
+                        'item_id' => $s->id,
+                        'class_id' => $s->class_id,
+                        'class_name' => $s->classroom?->name,
+                        'workspace_id' => null,
+                        'workspace_name' => null,
+                        'title' => $s->title,
+                        'location' => $s->location,
+                        'event_time' => $s->start_time?->toIso8601String(),
+                        'end_time' => $s->end_time?->toIso8601String(),
+                        'time_slot_label' => $s->time_slot_label,
+                        'is_recurring' => (bool) $s->is_recurring,
+                        'meeting_number' => $s->meeting_number,
+                        'can_edit' => $s->is_recurring ? $isOwner : ($s->created_by === $userId || $isOwner),
+                        'remind_before_minutes' => $s->remind_before_minutes,
+                        'user_status' => 'scheduled',
+                        'attachments' => $s->attachments,
+                    ];
+                });
 
             $items = $items->merge($schedules);
         }

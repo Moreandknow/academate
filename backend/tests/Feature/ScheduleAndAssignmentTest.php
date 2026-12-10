@@ -222,4 +222,132 @@ class ScheduleAndAssignmentTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.start_time', '2030-01-16T11:00:00.000000Z');
     }
+
+    public function test_recurring_semester_schedule_generation_and_delivery_mode_permissions(): void
+    {
+        $owner = User::factory()->create(['timezone' => 'Asia/Jakarta']);
+        $member = User::factory()->create(['timezone' => 'Asia/Jakarta']);
+
+        // Owner creates a class with 8 recurring meetings: first 6 offline, remaining 2 TBD
+        $classRes = $this->actingAs($owner)->postJson('/api/v1/classrooms', [
+            'name' => 'Graf & Analisis Algoritma',
+            'lecturer_name' => 'Dr. Avinanta',
+            'default_location' => 'Ruang E244',
+            'class_code' => 'GAA-01',
+            'generate_schedule' => true,
+            'schedule_day_of_week' => 2,
+            'schedule_start_clock' => '10:30',
+            'schedule_end_clock' => '13:30',
+            'schedule_time_slot' => '4/5/6',
+            'semester_start_date' => '2030-02-05',
+            'total_meetings' => 8,
+            'initial_mode' => 'offline',
+            'initial_mode_weeks' => 6,
+            'slot_config_start' => '07:30',
+            'slot_config_minutes' => 60,
+            'remind_before_minutes' => 30,
+        ]);
+
+        $classRes->assertCreated()
+            ->assertJsonPath('generated_schedules_count', 8)
+            ->assertJsonPath('data.schedule_time_slot', '4/5/6');
+
+        $classId = $classRes->json('data.id');
+        $this->assertNotEmpty($classRes->json('data.schedule_summary'));
+
+        $this->actingAs($member)
+            ->postJson('/api/v1/classrooms/join', ['class_code' => 'GAA-01'])
+            ->assertOk();
+
+        $listRes = $this->actingAs($owner)->getJson("/api/v1/classrooms/{$classId}/schedules");
+        $listRes->assertOk()
+            ->assertJsonPath('counts.total', 8)
+            ->assertJsonPath('counts.offline', 6)
+            ->assertJsonPath('counts.online', 0)
+            ->assertJsonPath('counts.tbd', 2)
+            ->assertJsonPath('data.0.delivery_mode', 'offline')
+            ->assertJsonPath('data.0.time_slot_label', '4/5/6')
+            ->assertJsonPath('data.6.delivery_mode', 'tbd');
+
+        $meeting7Id = $listRes->json('data.6.id');
+
+        // Member cannot change delivery_mode on recurring base schedule
+        $this->actingAs($member)
+            ->patchJson("/api/v1/schedules/{$meeting7Id}/mode", [
+                'delivery_mode' => 'online',
+                'location' => 'https://meet.google.com/aaa-bbbb-ccc',
+            ])
+            ->assertForbidden();
+
+        // Owner changes meeting 7 to online, then back to offline (default_location restored when location omitted)
+        $this->actingAs($owner)
+            ->patchJson("/api/v1/schedules/{$meeting7Id}/mode", [
+                'delivery_mode' => 'online',
+                'location' => 'https://meet.google.com/aaa-bbbb-ccc',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.delivery_mode', 'online')
+            ->assertJsonPath('data.location', 'https://meet.google.com/aaa-bbbb-ccc');
+
+        $this->actingAs($owner)
+            ->patchJson("/api/v1/schedules/{$meeting7Id}/mode", [
+                'delivery_mode' => 'offline',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.delivery_mode', 'offline')
+            ->assertJsonPath('data.location', 'Ruang E244');
+
+        // Member CAN add an extra replacement session ('pengganti') and update its mode
+        $extraRes = $this->actingAs($member)->postJson('/api/v1/schedules', [
+            'class_id' => $classId,
+            'title' => 'Kuliah Pengganti Minggu 7',
+            'category' => 'pengganti',
+            'delivery_mode' => 'online',
+            'location' => 'https://zoom.us/j/998877',
+            'start_time' => '2030-03-20T13:30:00+07:00',
+            'end_time' => '2030-03-20T15:30:00+07:00',
+            'time_slot_label' => '7/8',
+        ]);
+
+        $extraRes->assertCreated()
+            ->assertJsonPath('data.category', 'pengganti')
+            ->assertJsonPath('data.delivery_mode', 'online')
+            ->assertJsonPath('data.is_recurring', false)
+            ->assertJsonPath('data.time_slot_label', '7/8');
+
+        $extraId = $extraRes->json('data.id');
+        $this->actingAs($member)
+            ->patchJson("/api/v1/schedules/{$extraId}/mode", [
+                'delivery_mode' => 'offline',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.location', 'Ruang E244');
+
+        // Member cannot call generateSchedules; owner can regenerate future recurring schedules
+        $this->actingAs($member)
+            ->postJson("/api/v1/classrooms/{$classId}/schedules/generate", [
+                'schedule_day_of_week' => 3,
+                'schedule_start_clock' => '09:30',
+                'schedule_end_clock' => '11:30',
+                'semester_start_date' => '2030-02-06',
+                'total_meetings' => 4,
+                'initial_mode' => 'online',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($owner)
+            ->postJson("/api/v1/classrooms/{$classId}/schedules/generate", [
+                'schedule_day_of_week' => 3,
+                'schedule_start_clock' => '09:30',
+                'schedule_end_clock' => '11:30',
+                'schedule_time_slot' => '3/4',
+                'semester_start_date' => '2030-02-06',
+                'total_meetings' => 4,
+                'initial_mode' => 'online',
+                'replace_future_recurring' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.generated_count', 4)
+            ->assertJsonPath('data.counts.online', 4);
+    }
 }

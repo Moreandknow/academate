@@ -12,10 +12,14 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
     'created_by',
     'title',
     'category',
+    'delivery_mode',
     'location',
     'description',
     'start_time',
     'end_time',
+    'time_slot_label',
+    'is_recurring',
+    'meeting_number',
     'remind_before_minutes',
 ])]
 class Schedule extends Model
@@ -25,6 +29,8 @@ class Schedule extends Model
         return [
             'start_time' => 'datetime',
             'end_time' => 'datetime',
+            'is_recurring' => 'boolean',
+            'meeting_number' => 'integer',
             'remind_before_minutes' => 'integer',
         ];
     }

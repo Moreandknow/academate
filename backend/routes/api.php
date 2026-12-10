@@ -85,6 +85,8 @@ Route::prefix('v1')->group(function () {
 
             Route::get('/{classroom}/assignments', [AssignmentController::class, 'classroomIndex']);
             Route::get('/{classroom}/groups', [WorkspaceController::class, 'classroomGroups']);
+            Route::get('/{classroom}/schedules', [ClassroomController::class, 'schedules']);
+            Route::post('/{classroom}/schedules/generate', [ClassroomController::class, 'generateSchedules']);
         });
 
         Route::prefix('materials')->group(function () {
@@ -99,6 +101,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/', [ScheduleController::class, 'store']);
             Route::get('/{schedule}', [ScheduleController::class, 'show']);
             Route::put('/{schedule}', [ScheduleController::class, 'update']);
+            Route::patch('/{schedule}/mode', [ScheduleController::class, 'updateMode']);
             Route::delete('/{schedule}', [ScheduleController::class, 'destroy']);
         });
 

@@ -84,7 +84,17 @@ class DatabaseSeeder extends Seeder
                     'lecturer_name' => 'Dr. Hendra Wijaya, M.T.',
                     'default_location' => 'Ruang E422',
                     'semester' => 'Ganjil 2026/2027',
-                    'schedule_summary' => 'Senin 08:00 – 10:00 WIB',
+                    'schedule_summary' => 'Senin, 08:00 – 10:00 WIB (Sesi 1/2)',
+                    'schedule_day_of_week' => now('Asia/Jakarta')->dayOfWeekIso,
+                    'schedule_start_clock' => '08:00',
+                    'schedule_end_clock' => '10:00',
+                    'schedule_time_slot' => '1/2',
+                    'semester_start_date' => now('Asia/Jakarta')->subWeeks(7)->toDateString(),
+                    'total_meetings' => 14,
+                    'initial_mode' => 'offline',
+                    'initial_mode_weeks' => 6,
+                    'slot_config_start' => '07:30',
+                    'slot_config_minutes' => 60,
                     'description' => 'Perancangan ERD, normalisasi 1NF–BCNF, SQL lanjutan, view, trigger, dan optimasi query.',
                     'owner_id' => $jennifer->id,
                     'is_archived' => false,
@@ -153,10 +163,14 @@ class DatabaseSeeder extends Seeder
                     'created_by' => $jennifer->id,
                     'title' => 'Pertemuan 8: Normalisasi 1NF, 2NF, 3NF & BCNF',
                     'category' => 'kuliah',
+                    'delivery_mode' => 'offline',
                     'location' => 'Ruang E422',
                     'description' => 'Membahas dekomposisi tabel dan ketergantungan fungsional.',
                     'start_time' => $todayStart,
                     'end_time' => $todayStart->copy()->addHours(2),
+                    'time_slot_label' => '1/2',
+                    'is_recurring' => true,
+                    'meeting_number' => 8,
                     'remind_before_minutes' => 30,
                 ]);
                 $schedule1->attachments()->create([
@@ -168,16 +182,54 @@ class DatabaseSeeder extends Seeder
                     'created_at' => now(),
                 ]);
 
+                $nextWeekStart = $todayStart->copy()->addWeek();
+                Schedule::create([
+                    'class_id' => $sbd->id,
+                    'created_by' => $jennifer->id,
+                    'title' => 'Pertemuan 9: Optimasi Query & Indexing',
+                    'category' => 'kuliah',
+                    'delivery_mode' => 'online',
+                    'location' => 'https://meet.google.com/abc-defg-hij',
+                    'description' => 'Kuliah sinkronus via Google Meet membahas B-Tree indexing dan explain query.',
+                    'start_time' => $nextWeekStart,
+                    'end_time' => $nextWeekStart->copy()->addHours(2),
+                    'time_slot_label' => '1/2',
+                    'is_recurring' => true,
+                    'meeting_number' => 9,
+                    'remind_before_minutes' => 30,
+                ]);
+
+                $twoWeeksStart = $todayStart->copy()->addWeeks(2);
+                Schedule::create([
+                    'class_id' => $sbd->id,
+                    'created_by' => $jennifer->id,
+                    'title' => 'Pertemuan 10: Manajemen Transaksi & Concurrency',
+                    'category' => 'kuliah',
+                    'delivery_mode' => 'tbd',
+                    'location' => null,
+                    'description' => null,
+                    'start_time' => $twoWeeksStart,
+                    'end_time' => $twoWeeksStart->copy()->addHours(2),
+                    'time_slot_label' => '1/2',
+                    'is_recurring' => true,
+                    'meeting_number' => 10,
+                    'remind_before_minutes' => 30,
+                ]);
+
                 $todayAfternoon = now('Asia/Jakarta')->setTime(13, 0)->utc();
                 Schedule::create([
                     'class_id' => $sainsData->id,
                     'created_by' => $rizky->id,
                     'title' => 'Praktikum Eksplorasi Data (EDA)',
                     'category' => 'praktikum',
+                    'delivery_mode' => 'offline',
                     'location' => 'Lab Terpadu Lt.3',
                     'description' => 'Visualisasi distribusi fitur dan korelasi menggunakan Python.',
                     'start_time' => $todayAfternoon,
                     'end_time' => $todayAfternoon->copy()->addMinutes(150),
+                    'time_slot_label' => '6/7/8',
+                    'is_recurring' => true,
+                    'meeting_number' => 8,
                     'remind_before_minutes' => 30,
                 ]);
             }

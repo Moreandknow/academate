@@ -16,6 +16,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'default_location',
     'semester',
     'schedule_summary',
+    'schedule_day_of_week',
+    'schedule_start_clock',
+    'schedule_end_clock',
+    'schedule_time_slot',
+    'semester_start_date',
+    'total_meetings',
+    'initial_mode',
+    'initial_mode_weeks',
+    'slot_config_start',
+    'slot_config_minutes',
     'description',
     'class_code',
     'owner_id',
@@ -29,6 +39,11 @@ class Classroom extends Model
     {
         return [
             'is_archived' => 'boolean',
+            'schedule_day_of_week' => 'integer',
+            'semester_start_date' => 'date:Y-m-d',
+            'total_meetings' => 'integer',
+            'initial_mode_weeks' => 'integer',
+            'slot_config_minutes' => 'integer',
         ];
     }
 
