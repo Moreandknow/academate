@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Graduation Cap (Toga) -->
+  <path d="M60 12 L94 26 L60 39 L26 26 Z" fill="#1E3A8A"/>
+  <path d="M40 32 V43 C48 37 72 37 80 43 V32 L60 40 Z" fill="#1E3A8A"/>
+  <path d="M89 28 V46" stroke="#1E3A8A" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="89" cy="49" r="3.5" fill="#1E3A8A"/>
+  <!-- Stylized Ribbon 'A' Legs -->
+  <path d="M60 38 C53 38 47 44 43 54 L23 96 C20 102 24 108 31 108 C36 108 40 105 43 99 L56 68 L60 58 Z" fill="#2563EB"/>
+  <path d="M60 38 C67 38 73 44 77 54 L97 96 C100 102 96 108 89 108 C84 108 80 105 77 99 L64 68 L60 58 Z" fill="#1D4ED8"/>
+  <!-- Inner Sparkle Star -->
+  <path d="M60 69 L63 77 L71 80 L63 83 L60 91 L57 83 L49 80 L57 77 Z" fill="#F59E0B"/>
+  <!-- Orbital Ring Swoosh -->
+  <path d="M34 68 C16 73 14 84 36 89 C58 94 94 87 103 75 C107 70 101 66 90 66" stroke="#38BDF8" stroke-width="6" stroke-linecap="round"/>
+</svg>
