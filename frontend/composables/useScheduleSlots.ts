@@ -71,11 +71,36 @@ export const SCHEDULE_CATEGORY_OPTIONS: Array<{
 ]
 
 export const REMINDER_OPTIONS = [
-  { value: 15, label: 'H-15 menit', description: 'Ingatkan 15 menit sebelum mulai' },
+  { value: 15, label: 'H-15 menit', description: 'Cocok untuk kuliah atau praktikum online' },
   { value: 30, label: 'H-30 menit', description: 'Ingatkan 30 menit sebelum mulai' },
-  { value: 60, label: 'H-60 menit', description: 'Ingatkan 1 jam sebelum mulai' },
+  { value: 60, label: 'H-1 jam', description: 'Ideal untuk kuliah tatap muka (offline)' },
+  { value: 120, label: 'H-2 jam', description: 'Persiapan lebih awal / perjalanan ke kampus' },
+  { value: 1440, label: 'H-1 hari (24 jam)', description: 'Cocok untuk ujian atau kuliah pengganti' },
   { value: 0, label: 'Nonaktif', description: 'Tanpa pengingat otomatis' },
 ]
+
+export function getDefaultReminderMinutes(
+  mode?: ScheduleDeliveryMode | string | null,
+  category?: ScheduleCategory | string | null
+): number {
+  if (category === 'ujian') return 1440
+  if (mode === 'online') return 30
+  return 60
+}
+
+export function formatReminderLabel(minutes: number | null | undefined): string {
+  const mins = Number(minutes ?? 0)
+  if (mins <= 0) return 'Nonaktif'
+  if (mins >= 1440 && mins % 1440 === 0) {
+    const days = mins / 1440
+    return `H-${days} hari`
+  }
+  if (mins >= 60 && mins % 60 === 0) {
+    const hours = mins / 60
+    return `H-${hours} jam`
+  }
+  return `H-${mins} menit`
+}
 
 export const DELIVERY_MODE_META: Record<
   ScheduleDeliveryMode,

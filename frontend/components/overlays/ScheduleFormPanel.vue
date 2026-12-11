@@ -86,11 +86,12 @@
 
     <div class="flex items-center justify-between gap-3 rounded-xl bg-dc-surface2 border border-dc-border px-3.5 py-2.5">
       <span class="text-xs font-semibold text-white">Pengingat Sebelum Kelas</span>
-      <div class="!w-44 shrink-0">
+      <div class="!w-48 shrink-0">
         <CommonBaseSelect
           v-model="schedForm.remind_before_minutes"
           :options="REMINDER_OPTIONS"
           size="sm"
+          @update:model-value="reminderTouched = true"
         />
       </div>
     </div>
@@ -112,6 +113,7 @@ import { extractApiError } from '~/composables/useApi'
 import {
   REMINDER_OPTIONS,
   SCHEDULE_CATEGORY_OPTIONS,
+  getDefaultReminderMinutes,
   getScheduleCategoryLabel,
   isHttpUrl,
   slotToClockRange,
@@ -149,6 +151,7 @@ const toast = useToast()
 const submitting = ref(false)
 const errorMsg = ref('')
 const lastAutoClassId = ref<number | null>(null)
+const reminderTouched = ref(false)
 
 const defaultRange = slotToClockRange(1, 2, slotConfig.value)
 const schedForm = reactive({
@@ -161,7 +164,7 @@ const schedForm = reactive({
   category: 'kuliah' as ScheduleCategory,
   delivery_mode: 'tbd' as ScheduleDeliveryMode,
   location: '',
-  remind_before_minutes: 30,
+  remind_before_minutes: 60,
 })
 
 const classSelectOptions = computed<BaseSelectOption[]>(() =>
@@ -238,6 +241,14 @@ watch(
     } else if ((defaultLoc && schedForm.location === defaultLoc) || (virtualUrl && schedForm.location === virtualUrl)) {
       schedForm.location = ''
     }
+  }
+)
+
+watch(
+  () => [schedForm.delivery_mode, schedForm.category] as const,
+  ([nextMode, nextCat]) => {
+    if (reminderTouched.value) return
+    schedForm.remind_before_minutes = getDefaultReminderMinutes(nextMode, nextCat)
   }
 )
 

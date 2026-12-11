@@ -21,7 +21,7 @@
           Sesi {{ schedule.time_slot_label }}
         </CommonStatusBadge>
         <CommonStatusBadge variant="neutral">
-          {{ schedule.remind_before_minutes > 0 ? `Pengingat H-${schedule.remind_before_minutes}m` : 'Pengingat Nonaktif' }}
+          {{ schedule.remind_before_minutes > 0 ? `Pengingat ${formatReminderLabel(schedule.remind_before_minutes)}` : 'Pengingat Nonaktif' }}
         </CommonStatusBadge>
       </div>
 
@@ -214,6 +214,7 @@ import { extractApiError } from '~/composables/useApi'
 import {
   REMINDER_OPTIONS,
   SCHEDULE_CATEGORY_OPTIONS,
+  formatReminderLabel,
   getScheduleCategoryLabel,
   isHttpUrl,
   normalizeDeliveryMode,

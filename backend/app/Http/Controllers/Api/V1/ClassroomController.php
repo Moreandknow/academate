@@ -253,12 +253,13 @@ class ClassroomController extends Controller
                 ['role' => 'owner', 'is_archived' => false, 'joined_at' => now()]
             );
 
+            $defaultRemindMins = $effectiveMode === 'online' ? 30 : 60;
             $generatedCount = $generateSchedule
                 ? $this->recurringSchedules->generateForClassroom(
                     $classroom,
                     $user,
                     false,
-                    (int) ($validated['remind_before_minutes'] ?? 30),
+                    (int) ($validated['remind_before_minutes'] ?? $defaultRemindMins),
                 )
                 : 0;
 
@@ -479,7 +480,7 @@ class ClassroomController extends Controller
                 $classroom->fresh(),
                 $user,
                 $replaceFuture,
-                (int) ($validated['remind_before_minutes'] ?? 30),
+                (int) ($validated['remind_before_minutes'] ?? ($validated['initial_mode'] === 'online' ? 30 : 60)),
             );
         });
 

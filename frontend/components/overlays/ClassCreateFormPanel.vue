@@ -260,7 +260,7 @@ function createDefaultBaseSchedule(): BaseScheduleFormModel {
     total_meetings: 14,
     pattern: 'hybrid_offline',
     initial_mode_weeks: 5,
-    remind_before_minutes: 30,
+    remind_before_minutes: 60,
     slot_config_start: slotConfig.value.startClock,
     slot_config_minutes: slotConfig.value.slotMinutes,
   }

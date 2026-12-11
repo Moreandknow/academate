@@ -110,8 +110,12 @@ class ScheduleController extends Controller
         if ($resolvedTitle === '') {
             $resolvedTitle = Schedule::defaultTitleForCategory($category);
         }
-        $remindMins = $validated['remind_before_minutes'] ?? 30;
         $deliveryMode = $validated['delivery_mode'] ?? 'tbd';
+        $remindMins = $validated['remind_before_minutes'] ?? match (true) {
+            $category === 'ujian' => 1440,
+            $deliveryMode === 'online' => 30,
+            default => 60,
+        };
         $resolvedLocation = $validated['location'] ?? match ($deliveryMode) {
             'offline' => $classroom->default_location,
             'online' => $classroom->virtual_class_url,
@@ -143,25 +147,7 @@ class ScheduleController extends Controller
             );
 
             if ($remindMins > 0) {
-                $remindAt = $schedule->start_time->copy()->subMinutes($remindMins);
-                if ($remindAt->isFuture()) {
-                    $memberIds = ClassMember::where('class_id', $classroom->id)->pluck('user_id');
-                    $now = now();
-
-                    Reminder::insert(
-                        $memberIds->map(fn (int $memberId) => [
-                            'user_id' => $memberId,
-                            'remindable_type' => 'Schedule',
-                            'remindable_id' => $schedule->id,
-                            'reminder_label' => "H-{$remindMins}m",
-                            'remind_at' => $remindAt,
-                            'is_sent' => false,
-                            'attempts' => 0,
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ])->all()
-                    );
-                }
+                $this->syncScheduleReminders($schedule);
             }
 
             return $schedule;
@@ -229,8 +215,13 @@ class ScheduleController extends Controller
             $validated['end_time'] = $effectiveEnd;
         }
 
+        $shouldSyncReminders = array_key_exists('start_time', $validated) || array_key_exists('remind_before_minutes', $validated);
+
         $schedule->update($validated);
         $fresh = $schedule->fresh();
+        if ($shouldSyncReminders) {
+            $this->syncScheduleReminders($fresh);
+        }
         $fresh->load(['classroom:id,name,class_code,class_type,default_location,virtual_class_url,owner_id', 'creator:id,name,nim', 'attachments']);
         $fresh->setAttribute('can_edit', $user->can('update', $fresh));
 
@@ -414,5 +405,45 @@ class ScheduleController extends Controller
         }
 
         return $items->sortBy('event_time');
+    }
+
+    private function syncScheduleReminders(Schedule $schedule): void
+    {
+        Reminder::where('remindable_type', 'Schedule')
+            ->where('remindable_id', $schedule->id)
+            ->where('is_sent', false)
+            ->delete();
+
+        $remindMins = (int) $schedule->remind_before_minutes;
+        if ($remindMins <= 0 || ! $schedule->start_time) {
+            return;
+        }
+
+        $remindAt = $schedule->start_time->copy()->subMinutes($remindMins);
+        if (! $remindAt->isFuture()) {
+            return;
+        }
+
+        $memberIds = ClassMember::where('class_id', $schedule->class_id)->pluck('user_id');
+        if ($memberIds->isEmpty()) {
+            return;
+        }
+
+        $now = now();
+        $label = Schedule::formatReminderLabel($remindMins);
+
+        Reminder::insert(
+            $memberIds->map(fn (int $memberId) => [
+                'user_id' => $memberId,
+                'remindable_type' => 'Schedule',
+                'remindable_id' => $schedule->id,
+                'reminder_label' => $label,
+                'remind_at' => $remindAt,
+                'is_sent' => false,
+                'attempts' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])->all()
+        );
     }
 }

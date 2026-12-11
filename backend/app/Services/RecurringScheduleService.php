@@ -162,7 +162,7 @@ class RecurringScheduleService
                             'user_id' => $memberId,
                             'remindable_type' => 'Schedule',
                             'remindable_id' => $schedule->id,
-                            'reminder_label' => "H-{$remindMinutes}m",
+                            'reminder_label' => Schedule::formatReminderLabel($remindMinutes),
                             'remind_at' => $remindAt,
                             'is_sent' => false,
                             'attempts' => 0,

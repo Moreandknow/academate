@@ -38,6 +38,17 @@ class Schedule extends Model
         return self::CATEGORY_LABELS[$category ?? 'kuliah'] ?? 'Kuliah Rutin';
     }
 
+    public static function formatReminderLabel(int $minutes): string
+    {
+        if ($minutes >= 60 && $minutes % 60 === 0) {
+            $hours = intdiv($minutes, 60);
+
+            return "H-{$hours}j";
+        }
+
+        return "H-{$minutes}m";
+    }
+
     protected function casts(): array
     {
         return [

@@ -149,28 +149,60 @@
             </div>
           </div>
 
-          <!-- Read-Only Preference Status Badges -->
-          <div class="space-y-2 pt-1">
-            <div class="text-xs font-bold text-white">Jadwal Pengingat</div>
-            <div class="dc-subcard rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs">
-              <span class="text-dc-body">Pengingat Tenggat Tugas</span>
-              <CommonStatusBadge variant="cyan">{{ taskReminderBadge }}</CommonStatusBadge>
+          <!-- Telegram Notification Preferences -->
+          <div class="space-y-2.5 pt-1">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-bold text-white">Preferensi Pengingat</div>
+              <span v-if="savingTelegramPrefs" class="text-[11px] text-dc-cyan">Menyimpan...</span>
             </div>
-            <div class="dc-subcard rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs">
-              <span class="text-dc-body">Pengingat Sebelum Kuliah</span>
-              <CommonStatusBadge variant="cyan">
-                {{
-                  telegram.connection.remind_schedule_mins > 0
-                    ? `${telegram.connection.remind_schedule_mins} menit sebelum`
-                    : 'Nonaktif'
-                }}
-              </CommonStatusBadge>
+
+            <div class="dc-subcard rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <span class="text-dc-body">Pengingat Tugas H-24 jam</span>
+              <input
+                type="checkbox"
+                :checked="telegram.connection.remind_task_h24"
+                :disabled="savingTelegramPrefs"
+                class="h-4 w-4 accent-dc-mint cursor-pointer"
+                @change="updateTelegramPref({ remind_task_h24: ($event.target as HTMLInputElement).checked })"
+              />
             </div>
-            <div class="dc-subcard rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs">
+
+            <div class="dc-subcard rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <span class="text-dc-body">Pengingat Tugas H-3 jam</span>
+              <input
+                type="checkbox"
+                :checked="telegram.connection.remind_task_h3"
+                :disabled="savingTelegramPrefs"
+                class="h-4 w-4 accent-dc-mint cursor-pointer"
+                @change="updateTelegramPref({ remind_task_h3: ($event.target as HTMLInputElement).checked })"
+              />
+            </div>
+
+            <div class="dc-subcard rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
               <span class="text-dc-body">Hentikan Saat Tugas Selesai</span>
-              <CommonStatusBadge :variant="telegram.connection.stop_on_task_done ? 'mint' : 'neutral'">
-                {{ telegram.connection.stop_on_task_done ? 'Aktif' : 'Nonaktif' }}
-              </CommonStatusBadge>
+              <input
+                type="checkbox"
+                :checked="telegram.connection.stop_on_task_done"
+                :disabled="savingTelegramPrefs"
+                class="h-4 w-4 accent-dc-mint cursor-pointer"
+                @change="updateTelegramPref({ stop_on_task_done: ($event.target as HTMLInputElement).checked })"
+              />
+            </div>
+
+            <div class="dc-subcard rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <div>
+                <div class="text-dc-body">Pengingat Jadwal Kuliah</div>
+                <div class="text-[10px] text-dc-fgMuted mt-0.5">
+                  {{ telegram.connection.remind_schedule_mins === 0 ? 'Notifikasi jadwal dimatikan' : 'Mengikuti waktu pengingat per jadwal' }}
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                :checked="telegram.connection.remind_schedule_mins > 0"
+                :disabled="savingTelegramPrefs"
+                class="h-4 w-4 accent-dc-mint cursor-pointer"
+                @change="updateTelegramPref({ remind_schedule_mins: ($event.target as HTMLInputElement).checked ? 60 : 0 })"
+              />
             </div>
           </div>
 
@@ -331,20 +363,12 @@ const loadingTelegram = ref(false)
 const creatingToken = ref(false)
 const testingTelegram = ref(false)
 const disconnecting = ref(false)
+const savingTelegramPrefs = ref(false)
 const telegram = ref<TelegramStatusPayload>({
   is_connected: false,
   connection: null,
   bot_username: 'AcademateBot',
   pending_token: null,
-})
-
-const taskReminderBadge = computed(() => {
-  const conn = telegram.value.connection
-  if (!conn) return 'Nonaktif'
-  if (conn.remind_task_h24 && conn.remind_task_h3) return 'H-24 jam & H-3 jam'
-  if (conn.remind_task_h24) return 'H-24 jam'
-  if (conn.remind_task_h3) return 'H-3 jam'
-  return 'Nonaktif'
 })
 
 async function fetchProfile() {
@@ -459,6 +483,24 @@ async function copyCommand(cmd: string) {
     toast.success(`Perintah "${cmd}" disalin.`)
   } catch {
     toast.info(cmd)
+  }
+}
+
+async function updateTelegramPref(partial: Partial<Pick<TelegramConnection, 'remind_task_h24' | 'remind_task_h3' | 'stop_on_task_done' | 'remind_schedule_mins'>>) {
+  if (!telegram.value.connection) return
+  savingTelegramPrefs.value = true
+  try {
+    const res = await apiFetch<{ data: TelegramConnection }>('/telegram/preferences', {
+      method: 'PUT',
+      body: partial,
+    })
+    telegram.value.connection = res.data
+    toast.success('Preferensi pengingat Telegram disimpan.')
+  } catch (err: unknown) {
+    toast.error(extractApiError(err, 'Gagal menyimpan preferensi Telegram.').message)
+    await fetchTelegramStatus()
+  } finally {
+    savingTelegramPrefs.value = false
   }
 }
 

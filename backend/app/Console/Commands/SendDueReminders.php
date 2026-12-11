@@ -39,7 +39,7 @@ class SendDueReminders extends Command
                 continue;
             }
 
-            if ($this->shouldSkip($reminder, $connection->stop_on_task_done, $connection->remind_task_h24, $connection->remind_task_h3)) {
+            if ($this->shouldSkip($reminder, $connection->remind_schedule_mins, $connection->stop_on_task_done, $connection->remind_task_h24, $connection->remind_task_h3)) {
                 $reminder->delete();
 
                 continue;
@@ -71,8 +71,12 @@ class SendDueReminders extends Command
         return self::SUCCESS;
     }
 
-    private function shouldSkip(Reminder $reminder, bool $stopOnDone, bool $h24, bool $h3): bool
+    private function shouldSkip(Reminder $reminder, int $scheduleMins, bool $stopOnDone, bool $h24, bool $h3): bool
     {
+        if ($reminder->remindable_type === 'Schedule') {
+            return $scheduleMins === 0;
+        }
+
         if ($reminder->remindable_type === 'Task') {
             if ($reminder->reminder_label === 'H-24j' && ! $h24) {
                 return true;
@@ -102,13 +106,45 @@ class SendDueReminders extends Command
         $label = $reminder->reminder_label ? " ({$reminder->reminder_label})" : '';
 
         if ($reminder->remindable_type === 'Schedule') {
-            $schedule = Schedule::with('classroom:id,name')->find($reminder->remindable_id);
+            $schedule = Schedule::with('classroom:id,name,default_location,virtual_class_url')->find($reminder->remindable_id);
             if (! $schedule) {
                 return null;
             }
-            $time = $schedule->start_time->copy()->timezone($timezone)->format('d/m/Y H:i');
+            $tzShort = match ($timezone) {
+                'Asia/Makassar' => 'WITA',
+                'Asia/Jayapura' => 'WIT',
+                default => 'WIB',
+            };
+            $time = $schedule->start_time->copy()->timezone($timezone)->format('d/m/Y H:i') . " {$tzShort}";
+            $modeLabel = match ($schedule->delivery_mode) {
+                'offline' => 'Offline (Tatap Muka)',
+                'online' => 'Online (Daring)',
+                default => 'Belum Ditentukan (TBD)',
+            };
 
-            return "<b>Pengingat Jadwal{$label}</b>\n{$schedule->title}\nKelas: {$schedule->classroom?->name}\nWaktu: {$time}";
+            $location = $schedule->location;
+            if (blank($location)) {
+                $location = match ($schedule->delivery_mode) {
+                    'offline' => $schedule->classroom?->default_location,
+                    'online' => $schedule->classroom?->virtual_class_url,
+                    default => null,
+                };
+            }
+
+            $lines = [
+                '<b>Pengingat Jadwal' . e($label) . '</b>',
+                e($schedule->title),
+                'Kelas: ' . e($schedule->classroom?->name ?? '-'),
+                'Waktu: ' . e($time),
+                'Status: ' . e($modeLabel),
+            ];
+
+            if (! blank($location)) {
+                $locPrefix = $schedule->delivery_mode === 'online' ? 'Tautan' : 'Lokasi';
+                $lines[] = "{$locPrefix}: " . e($location);
+            }
+
+            return implode("\n", $lines);
         }
 
         if ($reminder->remindable_type === 'Task') {

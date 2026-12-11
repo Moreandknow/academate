@@ -60,7 +60,7 @@
         <CommonBaseSelect
           :model-value="modelValue.remind_before_minutes"
           :options="REMINDER_OPTIONS"
-          @update:model-value="(v) => patch({ remind_before_minutes: Number(v) ?? 30 })"
+          @update:model-value="onReminderChange"
         />
       </div>
     </div>
@@ -161,6 +161,7 @@ const patternOptions = computed(() =>
 )
 
 let latestModel: BaseScheduleFormModel = { ...props.modelValue }
+const reminderTouched = ref(false)
 
 watch(
   () => props.modelValue,
@@ -170,12 +171,28 @@ watch(
   { deep: true }
 )
 
+watch(
+  () => props.modelValue.pattern,
+  (nextPattern) => {
+    if (reminderTouched.value) return
+    const nextMins = nextPattern === 'all_online' ? 30 : 60
+    if (latestModel.remind_before_minutes !== nextMins) {
+      patch({ remind_before_minutes: nextMins })
+    }
+  }
+)
+
 function patch(partial: Partial<BaseScheduleFormModel>) {
   latestModel = {
     ...latestModel,
     ...partial,
   }
   emit('update:modelValue', { ...latestModel })
+}
+
+function onReminderChange(val: string | number | null) {
+  reminderTouched.value = true
+  patch({ remind_before_minutes: Number(val) ?? 60 })
 }
 
 function onStartDateChange(val: string) {
@@ -191,10 +208,14 @@ function onStartDateChange(val: string) {
 
 function onPatternChange(val: string | number | null) {
   const next = (val || (props.classType === 'praktikum' ? 'all_offline' : 'hybrid_offline')) as BaseModePattern
-  patch({
+  const partial: Partial<BaseScheduleFormModel> = {
     pattern: next,
     initial_mode_weeks: next === 'hybrid_offline' ? 5 : latestModel.initial_mode_weeks,
-  })
+  }
+  if (!reminderTouched.value) {
+    partial.remind_before_minutes = next === 'all_online' ? 30 : 60
+  }
+  patch(partial)
 }
 
 const previewText = computed(() => {

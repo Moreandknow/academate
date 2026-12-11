@@ -913,7 +913,7 @@ const baseScheduleForm = ref<BaseScheduleFormModel>({
   total_meetings: 14,
   pattern: 'hybrid_offline',
   initial_mode_weeks: 5,
-  remind_before_minutes: 30,
+  remind_before_minutes: 60,
   slot_config_start: slotConfig.value.startClock,
   slot_config_minutes: slotConfig.value.slotMinutes,
 })
@@ -1140,7 +1140,7 @@ function openGenerateModal() {
     total_meetings: c?.total_meetings || 14,
     pattern,
     initial_mode_weeks: 5,
-    remind_before_minutes: 30,
+    remind_before_minutes: c?.initial_mode === 'online' ? 30 : 60,
     slot_config_start: c?.slot_config_start || slotConfig.value.startClock,
     slot_config_minutes: c?.slot_config_minutes || slotConfig.value.slotMinutes,
   }

@@ -158,16 +158,28 @@ class DashboardSearchNotificationTelegramTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.sent', true);
 
-        // Create due reminder and run SendDueReminders command
+        // Create due task & schedule reminders and run SendDueReminders command
         $classRes = $this->actingAs($user)->postJson('/api/v1/classrooms', [
             'name' => 'Sistem Basis Data',
             'lecturer_name' => 'Dr. Hendra',
+            'default_location' => 'Ruang E422',
             'class_code' => 'SBD-TG',
         ]);
+        $classId = $classRes->json('data.id');
+
         $taskRes = $this->actingAs($user)->postJson('/api/v1/assignments', [
-            'class_id' => $classRes->json('data.id'),
+            'class_id' => $classId,
             'title' => 'Tugas Uji Telegram',
             'due_date' => now()->addHours(2)->toIso8601String(),
+        ]);
+
+        $schedRes = $this->actingAs($user)->postJson('/api/v1/schedules', [
+            'class_id' => $classId,
+            'title' => 'Kuliah Offline Uji Telegram',
+            'category' => 'kuliah',
+            'delivery_mode' => 'offline',
+            'start_time' => now()->addHours(2)->toIso8601String(),
+            'remind_before_minutes' => 60,
         ]);
 
         $reminder = Reminder::create([
@@ -179,12 +191,32 @@ class DashboardSearchNotificationTelegramTest extends TestCase
             'is_sent' => false,
         ]);
 
+        $schedReminder = Reminder::create([
+            'user_id' => $user->id,
+            'remindable_type' => 'Schedule',
+            'remindable_id' => $schedRes->json('data.id'),
+            'reminder_label' => 'H-1j',
+            'remind_at' => now()->subMinute(),
+            'is_sent' => false,
+        ]);
+
         $this->artisan('academate:send-reminders')->assertSuccessful();
 
         $this->assertDatabaseHas('reminders', [
             'id' => $reminder->id,
             'is_sent' => true,
         ]);
+
+        $this->assertDatabaseHas('reminders', [
+            'id' => $schedReminder->id,
+            'is_sent' => true,
+        ]);
+
+        Http::assertSent(function ($request) {
+            $text = (string) ($request['text'] ?? '');
+
+            return str_contains($text, 'Offline (Tatap Muka)') && str_contains($text, 'Ruang E422');
+        });
 
         // Disconnect
         $this->actingAs($user)->deleteJson('/api/v1/telegram/disconnect')->assertOk();

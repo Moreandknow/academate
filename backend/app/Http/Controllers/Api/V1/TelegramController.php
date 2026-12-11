@@ -80,7 +80,7 @@ class TelegramController extends Controller
             'is_active' => ['sometimes', 'boolean'],
             'remind_task_h24' => ['sometimes', 'boolean'],
             'remind_task_h3' => ['sometimes', 'boolean'],
-            'remind_schedule_mins' => ['sometimes', 'integer', 'min:0', 'max:180'],
+            'remind_schedule_mins' => ['sometimes', 'integer', 'min:0', 'max:1440'],
             'stop_on_task_done' => ['sometimes', 'boolean'],
         ]);
 
