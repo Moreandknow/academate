@@ -22,7 +22,7 @@
       <div class="grid gap-3.5 sm:grid-cols-2">
         <div class="space-y-1.5">
           <label class="block text-xs font-semibold text-dc-body">Tenggat Proyek *</label>
-          <input v-model="form.due_date" type="date" required class="dc-input font-mono" />
+          <CommonBaseDatePicker v-model="form.due_date" />
         </div>
         <div class="space-y-1.5">
           <label class="block text-xs font-semibold text-dc-body">Privasi Workspace</label>
@@ -164,6 +164,10 @@ watch(
 
 async function submit() {
   if (!form.class_id) return
+  if (!form.due_date) {
+    errorMsg.value = 'Tenggat proyek wajib dipilih.'
+    return
+  }
   submitting.value = true
   errorMsg.value = ''
   try {

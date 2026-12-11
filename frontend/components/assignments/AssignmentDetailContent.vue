@@ -35,14 +35,14 @@
           <label class="block text-xs font-semibold text-dc-body">Judul Tugas *</label>
           <input v-model.trim="editForm.title" type="text" required class="dc-input py-2 text-xs" />
         </div>
-        <div class="grid gap-3 grid-cols-2">
+        <div class="grid gap-3 sm:grid-cols-2">
           <div class="space-y-1">
             <label class="block text-xs font-semibold text-dc-body">Tanggal Tenggat *</label>
-            <input v-model="editForm.date" type="date" required class="dc-input py-2 text-xs font-mono" />
+            <CommonBaseDatePicker v-model="editForm.date" size="sm" />
           </div>
           <div class="space-y-1">
             <label class="block text-xs font-semibold text-dc-body">Jam Batas *</label>
-            <input v-model="editForm.time" type="time" required class="dc-input py-2 text-xs font-mono" />
+            <CommonBaseTimePicker v-model="editForm.time" size="sm" />
           </div>
         </div>
         <div class="space-y-1">
@@ -397,6 +397,10 @@ function startEdit() {
 }
 
 async function saveTaskEdit() {
+  if (!editForm.date || !editForm.time) {
+    toast.error('Tanggal dan jam batas wajib diisi.')
+    return
+  }
   savingEdit.value = true
   try {
     await apiFetch(`/assignments/${props.item.id}`, {

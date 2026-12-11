@@ -12,12 +12,9 @@
 
       <div class="space-y-1.5">
         <label class="block text-xs font-semibold text-dc-body">Tanggal Pertemuan 1 *</label>
-        <input
-          :value="modelValue.semester_start_date"
-          type="date"
-          required
-          class="dc-input font-mono text-xs"
-          @input="onStartDateChange"
+        <CommonBaseDatePicker
+          :model-value="modelValue.semester_start_date"
+          @update:model-value="onStartDateChange"
         />
       </div>
 
@@ -29,7 +26,7 @@
           min="1"
           max="32"
           required
-          class="dc-input font-mono text-xs"
+          class="dc-input font-mono"
           @input="(e) => patch({ total_meetings: Math.max(1, Math.min(32, Number((e.target as HTMLInputElement).value) || 1)) })"
         />
       </div>
@@ -175,8 +172,7 @@ function patch(partial: Partial<BaseScheduleFormModel>) {
   emit('update:modelValue', { ...latestModel })
 }
 
-function onStartDateChange(e: Event) {
-  const val = (e.target as HTMLInputElement).value
+function onStartDateChange(val: string) {
   if (!val) return
   const parsedDate = new Date(`${val}T12:00:00`)
   const jsDay = parsedDate.getDay()

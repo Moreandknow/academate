@@ -55,11 +55,10 @@
       >
         <div class="space-y-1">
           <label class="block text-[11px] font-semibold text-dc-body">Mulai Sesi 1</label>
-          <input
-            :value="slotConfig.startClock"
-            type="time"
-            class="dc-input py-1.5 px-2.5 font-mono text-xs"
-            @change="onConfigStartChange"
+          <CommonBaseTimePicker
+            :model-value="slotConfig.startClock"
+            size="sm"
+            @update:model-value="onConfigStartChange"
           />
         </div>
         <div class="space-y-1">
@@ -112,21 +111,20 @@
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="space-y-1">
           <label class="block text-[11px] font-semibold text-dc-body">Jam Mulai ({{ tzShortLabel }}) *</label>
-          <input
-            :value="startTime"
-            type="time"
-            required
-            class="dc-input font-mono text-xs"
-            @input="onManualStartInput"
+          <CommonBaseTimePicker
+            :model-value="startTime"
+            size="sm"
+            @update:model-value="onManualStartChange"
           />
         </div>
         <div class="space-y-1">
           <label class="block text-[11px] font-semibold text-dc-body">Jam Selesai ({{ tzShortLabel }})</label>
-          <input
-            :value="endTime"
-            type="time"
-            class="dc-input font-mono text-xs"
-            @input="onManualEndInput"
+          <CommonBaseTimePicker
+            :model-value="endTime"
+            size="sm"
+            clearable
+            placeholder="Opsional"
+            @update:model-value="onManualEndChange"
           />
         </div>
       </div>
@@ -268,8 +266,7 @@ function onSlotTextInput() {
   emit('update:endTime', clocks.endTime)
 }
 
-function onConfigStartChange(e: Event) {
-  const val = (e.target as HTMLInputElement).value
+function onConfigStartChange(val: string) {
   if (!val) return
   updateSlotConfig({ startClock: val })
   emit('update:slotConfig', { startClock: val, slotMinutes: slotConfig.value.slotMinutes })
@@ -303,14 +300,12 @@ function switchTab(next: 'slot' | 'manual') {
   }
 }
 
-function onManualStartInput(e: Event) {
-  const val = (e.target as HTMLInputElement).value
+function onManualStartChange(val: string) {
   emit('update:timeSlotLabel', null)
   emit('update:startTime', val)
 }
 
-function onManualEndInput(e: Event) {
-  const val = (e.target as HTMLInputElement).value
+function onManualEndChange(val: string) {
   emit('update:timeSlotLabel', null)
   emit('update:endTime', val)
 }

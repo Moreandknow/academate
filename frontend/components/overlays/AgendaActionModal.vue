@@ -45,11 +45,11 @@
         <div class="grid gap-3.5 sm:grid-cols-2">
           <div class="space-y-1.5">
             <label class="block text-xs font-semibold text-dc-body">Tanggal Tenggat *</label>
-            <input v-model="taskForm.date" type="date" required class="dc-input font-mono" />
+            <CommonBaseDatePicker v-model="taskForm.date" />
           </div>
           <div class="space-y-1.5">
             <label class="block text-xs font-semibold text-dc-body">Jam Batas ({{ tzShortLabel }}) *</label>
-            <input v-model="taskForm.time" type="time" required class="dc-input font-mono" />
+            <CommonBaseTimePicker v-model="taskForm.time" />
           </div>
         </div>
 
@@ -162,7 +162,7 @@
           <div class="grid gap-3.5 sm:grid-cols-2">
             <div class="space-y-1.5">
               <label class="block text-xs font-semibold text-dc-body">Tanggal *</label>
-              <input v-model="schedForm.date" type="date" required class="dc-input font-mono" />
+              <CommonBaseDatePicker v-model="schedForm.date" />
             </div>
             <div class="space-y-1.5">
               <label class="block text-xs font-semibold text-dc-body">Kategori Sesi</label>
@@ -583,6 +583,10 @@ function onTaskFileChange(e: Event) {
 
 async function submitTask() {
   if (!taskForm.class_id) return
+  if (!taskForm.date || !taskForm.time) {
+    errorMsg.value = 'Tanggal dan jam batas wajib diisi.'
+    return
+  }
   errorMsg.value = ''
   submitting.value = true
   try {
@@ -619,6 +623,10 @@ async function submitTask() {
 
 async function submitSchedule() {
   if (!schedForm.class_id) return
+  if (!schedForm.date || !schedForm.startTime) {
+    errorMsg.value = 'Tanggal dan jam mulai jadwal wajib diisi.'
+    return
+  }
   errorMsg.value = ''
   submitting.value = true
   try {

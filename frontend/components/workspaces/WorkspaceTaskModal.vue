@@ -7,8 +7,8 @@
     <form class="space-y-4" @submit.prevent="submit">
       <CommonErrorAlert :message="errorMsg" @dismiss="errorMsg = ''" />
 
-      <div class="grid gap-3.5 sm:grid-cols-2">
-        <div class="space-y-1.5 sm:col-span-2">
+      <div class="grid gap-3.5 sm:grid-cols-12">
+        <div class="space-y-1.5 sm:col-span-12">
           <label class="block text-xs font-semibold text-dc-body">Judul Tugas *</label>
           <input
             v-model.trim="form.title"
@@ -19,7 +19,7 @@
           />
         </div>
 
-        <div class="space-y-1.5">
+        <div class="space-y-1.5 sm:col-span-5">
           <label class="block text-xs font-semibold text-dc-body">Penanggung Jawab</label>
           <CommonBaseSelect
             v-model="form.assignee_id"
@@ -28,14 +28,14 @@
           />
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
-          <div class="space-y-1.5">
+        <div class="grid grid-cols-2 gap-2.5 sm:col-span-7 sm:grid-cols-7">
+          <div class="space-y-1.5 sm:col-span-4">
             <label class="block text-xs font-semibold text-dc-body">Tanggal *</label>
-            <input v-model="form.date" type="date" required class="dc-input font-mono text-xs" />
+            <CommonBaseDatePicker v-model="form.date" />
           </div>
-          <div class="space-y-1.5">
+          <div class="space-y-1.5 sm:col-span-3">
             <label class="block text-xs font-semibold text-dc-body">Jam ({{ tzShortLabel }}) *</label>
-            <input v-model="form.time" type="time" required class="dc-input font-mono text-xs" />
+            <CommonBaseTimePicker v-model="form.time" />
           </div>
         </div>
       </div>
@@ -256,6 +256,10 @@ function onAttachmentRemoved(id: number) {
 }
 
 async function submit() {
+  if (!form.date || !form.time) {
+    errorMsg.value = 'Tanggal dan jam batas wajib diisi.'
+    return
+  }
   submitting.value = true
   errorMsg.value = ''
   try {

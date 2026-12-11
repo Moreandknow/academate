@@ -156,7 +156,7 @@
 
       <div class="space-y-1.5">
         <label class="block text-xs font-semibold text-dc-body">Tanggal *</label>
-        <input v-model="form.date" type="date" required class="dc-input font-mono" />
+        <CommonBaseDatePicker v-model="form.date" />
       </div>
 
       <CommonScheduleTimePicker
@@ -378,6 +378,10 @@ function startEdit() {
 
 async function saveEdit() {
   if (!schedule.value) return
+  if (!form.date || !form.startTime) {
+    errorMsg.value = 'Tanggal dan jam mulai wajib diisi.'
+    return
+  }
   saving.value = true
   errorMsg.value = ''
   try {
