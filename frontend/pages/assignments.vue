@@ -6,7 +6,7 @@
         <h1 class="text-2xl font-bold text-white">Tugas Akademik</h1>
         <p class="text-xs text-dc-fgMuted mt-1">Kelola tenggat tugas kelas maupun tugas kelompok Anda</p>
       </div>
-      <button type="button" class="dc-btn-primary text-xs self-start sm:self-auto" @click="shell.openAgendaModal({ tab: 'task' })">
+      <button type="button" class="dc-btn-primary text-xs self-start sm:self-auto" @click="shell.openTaskModal()">
         <Plus class="h-4 w-4" />
         Tambah Tugas
       </button>

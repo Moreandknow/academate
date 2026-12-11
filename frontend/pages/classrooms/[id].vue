@@ -53,10 +53,10 @@
             <button
               type="button"
               class="dc-btn-primary text-xs py-2"
-              @click="shell.openAgendaModal({ tab: 'task', classId: classroom.id })"
+              @click="shell.openTaskModal({ classId: classroom.id })"
             >
               <Plus class="h-3.5 w-3.5" />
-              Tambah Agenda
+              Tambah Tugas
             </button>
           </div>
         </div>
@@ -102,14 +102,14 @@
                   v-if="myRole === 'owner'"
                   type="button"
                   class="dc-btn-secondary py-1.5 px-3 text-xs"
-                  @click="shell.openAgendaModal({ tab: 'schedule', classId: classroom.id, scheduleAction: 'status' })"
+                  @click="shell.openScheduleStatusModal({ classId: classroom.id })"
                 >
                   Atur Status
                 </button>
                 <button
                   type="button"
                   class="dc-btn-secondary py-1.5 px-3 text-xs"
-                  @click="shell.openAgendaModal({ tab: 'schedule', classId: classroom.id, scheduleAction: 'create' })"
+                  @click="shell.openScheduleCreateModal({ classId: classroom.id })"
                 >
                   <Plus class="h-3.5 w-3.5" />
                   Tambah Jadwal
@@ -296,7 +296,7 @@
             <button
               type="button"
               class="dc-btn-primary text-xs py-2"
-              @click="shell.openAgendaModal({ tab: 'schedule', classId: classroom.id, scheduleAction: 'create' })"
+              @click="shell.openScheduleCreateModal({ classId: classroom.id })"
             >
               <Plus class="h-3.5 w-3.5" />
               Tambah Pengganti
@@ -426,7 +426,7 @@
           <button
             type="button"
             class="dc-btn-primary text-xs"
-            @click="shell.openAgendaModal({ tab: 'task', classId: classroom.id })"
+            @click="shell.openTaskModal({ classId: classroom.id })"
           >
             <Plus class="h-4 w-4" />
             Buat Tugas Kelas

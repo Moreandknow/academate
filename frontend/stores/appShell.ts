@@ -18,11 +18,21 @@ export const useAppShellStore = defineStore('appShell', {
     notificationModalOpen: false,
     classModalOpen: false,
     classModalTab: 'join' as 'join' | 'create',
+    classJoinModalOpen: false,
+    classCreateModalOpen: false,
     agendaModalOpen: false,
     agendaModalTab: 'task' as 'task' | 'schedule',
     agendaScheduleAction: 'create' as 'create' | 'status',
     agendaDefaultDate: '' as string,
     agendaDefaultClassId: null as number | null,
+    taskModalOpen: false,
+    taskDefaultDate: '' as string,
+    taskDefaultClassId: null as number | null,
+    scheduleCreateModalOpen: false,
+    scheduleCreateDefaultDate: '' as string,
+    scheduleCreateDefaultClassId: null as number | null,
+    scheduleStatusModalOpen: false,
+    scheduleStatusDefaultClassId: null as number | null,
     logoutModalOpen: false,
     profileMenuOpen: false,
     refreshTick: 0,
@@ -64,6 +74,14 @@ export const useAppShellStore = defineStore('appShell', {
       this.classModalOpen = true
     },
 
+    openClassJoinModal() {
+      this.classJoinModalOpen = true
+    },
+
+    openClassCreateModal() {
+      this.classCreateModalOpen = true
+    },
+
     openAgendaModal(options?: {
       tab?: 'task' | 'schedule'
       date?: string
@@ -75,6 +93,23 @@ export const useAppShellStore = defineStore('appShell', {
       this.agendaDefaultDate = options?.date || ''
       this.agendaDefaultClassId = options?.classId ?? null
       this.agendaModalOpen = true
+    },
+
+    openTaskModal(options?: { date?: string; classId?: number | null }) {
+      this.taskDefaultDate = options?.date || ''
+      this.taskDefaultClassId = options?.classId ?? null
+      this.taskModalOpen = true
+    },
+
+    openScheduleCreateModal(options?: { date?: string; classId?: number | null }) {
+      this.scheduleCreateDefaultDate = options?.date || ''
+      this.scheduleCreateDefaultClassId = options?.classId ?? null
+      this.scheduleCreateModalOpen = true
+    },
+
+    openScheduleStatusModal(options?: { classId?: number | null }) {
+      this.scheduleStatusDefaultClassId = options?.classId ?? null
+      this.scheduleStatusModalOpen = true
     },
   },
 })

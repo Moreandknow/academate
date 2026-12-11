@@ -7,11 +7,11 @@
         <p class="text-xs text-dc-fgMuted mt-1">Daftar mata kuliah aktif dan arsip semester Anda</p>
       </div>
       <div class="flex flex-wrap items-center gap-2.5">
-        <button type="button" class="dc-btn-secondary text-xs" @click="shell.openClassModal('join')">
+        <button type="button" class="dc-btn-secondary text-xs" @click="shell.openClassJoinModal()">
           <Lock class="h-4 w-4 text-dc-fgMuted" />
           Gabung Kelas
         </button>
-        <button type="button" class="dc-btn-primary text-xs" @click="shell.openClassModal('create')">
+        <button type="button" class="dc-btn-primary text-xs" @click="shell.openClassCreateModal()">
           <Plus class="h-4 w-4" />
           Buat Kelas Baru
         </button>
@@ -56,10 +56,10 @@
     >
       <template #action>
         <div class="flex gap-2 mt-2">
-          <button type="button" class="dc-btn-secondary text-xs" @click="shell.openClassModal('join')">
+          <button type="button" class="dc-btn-secondary text-xs" @click="shell.openClassJoinModal()">
             Gabung Kelas
           </button>
-          <button type="button" class="dc-btn-primary text-xs" @click="shell.openClassModal('create')">
+          <button type="button" class="dc-btn-primary text-xs" @click="shell.openClassCreateModal()">
             Buat Kelas Baru
           </button>
         </div>

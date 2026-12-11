@@ -238,6 +238,11 @@
     <OverlaysQuickSearchModal />
     <OverlaysNotificationModal />
     <OverlaysClassActionModal />
+    <OverlaysClassJoinModal />
+    <OverlaysClassCreateModal />
+    <OverlaysTaskCreateModal />
+    <OverlaysScheduleCreateModal />
+    <OverlaysScheduleStatusModal />
     <OverlaysAgendaActionModal />
     <OverlaysLogoutConfirmModal />
   </div>
