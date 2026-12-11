@@ -140,12 +140,17 @@
 
       <div class="grid gap-3.5 sm:grid-cols-2">
         <div class="space-y-1.5">
-          <label class="block text-xs font-semibold text-dc-body">Nama Sesi / Pertemuan *</label>
-          <input v-model.trim="form.title" type="text" required class="dc-input" />
-        </div>
-        <div class="space-y-1.5">
           <label class="block text-xs font-semibold text-dc-body">Kategori Sesi</label>
           <CommonBaseSelect v-model="form.category" :options="SCHEDULE_CATEGORY_OPTIONS" />
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Topik Pertemuan (Opsional)</label>
+          <input
+            v-model.trim="form.title"
+            type="text"
+            :placeholder="schedule.is_recurring && schedule.meeting_number ? `Otomatis: Pertemuan ${schedule.meeting_number}` : `Otomatis: ${getScheduleCategoryLabel(form.category)}`"
+            class="dc-input"
+          />
         </div>
       </div>
 
@@ -390,7 +395,7 @@ async function saveEdit() {
     const res = await apiFetch<{ data: Schedule }>(`/schedules/${schedule.value.id}`, {
       method: 'PUT',
       body: {
-        title: form.title,
+        title: form.title.trim() || null,
         category: form.category,
         delivery_mode: form.delivery_mode,
         location: form.location || null,

@@ -85,7 +85,7 @@ class ScheduleController extends Controller
     {
         $validated = $request->validate([
             'class_id' => ['required', 'integer', 'exists:classes,id'],
-            'title' => ['required', 'string', 'max:255'],
+            'title' => ['nullable', 'string', 'max:255'],
             'category' => ['nullable', Rule::in(['kuliah', 'pengganti', 'praktikum', 'ujian', 'diskusi', 'lainnya'])],
             'delivery_mode' => ['nullable', Rule::in(['offline', 'online', 'tbd'])],
             'location' => ['nullable', 'string', 'max:255'],
@@ -105,16 +105,21 @@ class ScheduleController extends Controller
         Gate::authorize('createSchedule', $classroom);
 
         $user = $request->user();
+        $category = $validated['category'] ?? 'kuliah';
+        $resolvedTitle = trim((string) ($validated['title'] ?? ''));
+        if ($resolvedTitle === '') {
+            $resolvedTitle = Schedule::defaultTitleForCategory($category);
+        }
         $remindMins = $validated['remind_before_minutes'] ?? 30;
         $deliveryMode = $validated['delivery_mode'] ?? 'tbd';
         $resolvedLocation = $validated['location'] ?? ($deliveryMode === 'offline' ? $classroom->default_location : null);
 
-        $schedule = DB::transaction(function () use ($request, $validated, $classroom, $user, $remindMins, $deliveryMode, $resolvedLocation) {
+        $schedule = DB::transaction(function () use ($request, $validated, $classroom, $user, $category, $resolvedTitle, $remindMins, $deliveryMode, $resolvedLocation) {
             $schedule = Schedule::create([
                 'class_id' => $classroom->id,
                 'created_by' => $user->id,
-                'title' => $validated['title'],
-                'category' => $validated['category'] ?? 'kuliah',
+                'title' => $resolvedTitle,
+                'category' => $category,
                 'delivery_mode' => $deliveryMode,
                 'location' => $resolvedLocation,
                 'description' => $validated['description'] ?? null,
@@ -181,7 +186,7 @@ class ScheduleController extends Controller
         Gate::authorize('update', $schedule);
 
         $validated = $request->validate([
-            'title' => ['sometimes', 'required', 'string', 'max:255'],
+            'title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'category' => ['sometimes', 'required', Rule::in(['kuliah', 'pengganti', 'praktikum', 'ujian', 'diskusi', 'lainnya'])],
             'delivery_mode' => ['sometimes', Rule::in(['offline', 'online', 'tbd'])],
             'location' => ['nullable', 'string', 'max:255'],
@@ -193,6 +198,15 @@ class ScheduleController extends Controller
         ]);
 
         $user = $request->user();
+        if (array_key_exists('title', $validated)) {
+            $trimmedTitle = trim((string) ($validated['title'] ?? ''));
+            if ($trimmedTitle === '') {
+                $trimmedTitle = ($schedule->is_recurring && $schedule->meeting_number)
+                    ? "Pertemuan {$schedule->meeting_number}"
+                    : Schedule::defaultTitleForCategory($validated['category'] ?? $schedule->category);
+            }
+            $validated['title'] = $trimmedTitle;
+        }
         $effectiveStart = isset($validated['start_time'])
             ? DateTimeInput::toUtc($validated['start_time'], $user)
             : $schedule->start_time;

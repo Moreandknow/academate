@@ -24,6 +24,20 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 ])]
 class Schedule extends Model
 {
+    public const CATEGORY_LABELS = [
+        'kuliah' => 'Kuliah Rutin',
+        'pengganti' => 'Kuliah Pengganti',
+        'praktikum' => 'Praktikum',
+        'ujian' => 'Ujian / UTS / UAS',
+        'diskusi' => 'Diskusi Kelompok',
+        'lainnya' => 'Lainnya',
+    ];
+
+    public static function defaultTitleForCategory(?string $category): string
+    {
+        return self::CATEGORY_LABELS[$category ?? 'kuliah'] ?? 'Kuliah Rutin';
+    }
+
     protected function casts(): array
     {
         return [

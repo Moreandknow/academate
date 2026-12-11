@@ -315,6 +315,28 @@ class ScheduleAndAssignmentTest extends TestCase
             ->assertJsonPath('data.is_recurring', false)
             ->assertJsonPath('data.time_slot_label', '7/8');
 
+        // Creating a schedule without a title automatically falls back to its category label
+        $autoTitledRes = $this->actingAs($member)->postJson('/api/v1/schedules', [
+            'class_id' => $classId,
+            'title' => '',
+            'category' => 'pengganti',
+            'start_time' => '2030-03-21T13:30:00+07:00',
+            'end_time' => '2030-03-21T15:30:00+07:00',
+        ]);
+
+        $autoTitledRes->assertCreated()
+            ->assertJsonPath('data.title', 'Kuliah Pengganti');
+
+        // Clearing title on update also falls back cleanly
+        $autoId = $autoTitledRes->json('data.id');
+        $this->actingAs($member)
+            ->putJson("/api/v1/schedules/{$autoId}", [
+                'title' => null,
+                'category' => 'praktikum',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Praktikum');
+
         $extraId = $extraRes->json('data.id');
         $this->actingAs($member)
             ->patchJson("/api/v1/schedules/{$extraId}/mode", [

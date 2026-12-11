@@ -187,6 +187,7 @@
               <div
                 v-for="ev in cell.items.slice(0, 3)"
                 :key="`${ev.item_type}-${ev.item_id}`"
+                :title="ev.class_name ? `${ev.class_name} — ${ev.title}` : ev.title"
                 :class="[
                   'truncate rounded px-1.5 py-0.5 text-[10px] font-medium border',
                   eventPillClass(ev),

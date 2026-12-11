@@ -135,22 +135,16 @@
 
           <div class="grid gap-3.5 sm:grid-cols-2">
             <div class="space-y-1.5">
-              <label class="block text-xs font-semibold text-dc-body">Nama Sesi / Pertemuan *</label>
-              <input
-                v-model.trim="schedForm.title"
-                type="text"
-                required
-                placeholder="Kuliah Pengganti / Pertemuan Tambahan"
-                class="dc-input"
-              />
-            </div>
-            <div class="space-y-1.5">
               <label class="block text-xs font-semibold text-dc-body">Ruang Kelas *</label>
               <CommonBaseSelect
                 v-model="schedForm.class_id"
                 :options="classSelectOptions"
                 placeholder="Pilih ruang kelas..."
               />
+            </div>
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-dc-body">Kategori Sesi</label>
+              <CommonBaseSelect v-model="schedForm.category" :options="SCHEDULE_CATEGORY_OPTIONS" />
             </div>
           </div>
 
@@ -165,8 +159,13 @@
               <CommonBaseDatePicker v-model="schedForm.date" />
             </div>
             <div class="space-y-1.5">
-              <label class="block text-xs font-semibold text-dc-body">Kategori Sesi</label>
-              <CommonBaseSelect v-model="schedForm.category" :options="SCHEDULE_CATEGORY_OPTIONS" />
+              <label class="block text-xs font-semibold text-dc-body">Topik Pertemuan (Opsional)</label>
+              <input
+                v-model.trim="schedForm.title"
+                type="text"
+                :placeholder="`Otomatis: ${getScheduleCategoryLabel(schedForm.category)}`"
+                class="dc-input"
+              />
             </div>
           </div>
 
@@ -309,6 +308,7 @@ import {
   DELIVERY_MODE_META,
   REMINDER_OPTIONS,
   SCHEDULE_CATEGORY_OPTIONS,
+  getScheduleCategoryLabel,
   isHttpUrl,
   normalizeDeliveryMode,
   slotToClockRange,
@@ -637,7 +637,7 @@ async function submitSchedule() {
       method: 'POST',
       body: {
         class_id: schedForm.class_id,
-        title: schedForm.title,
+        title: schedForm.title.trim() || null,
         category: schedForm.category,
         delivery_mode: schedForm.delivery_mode,
         location: schedForm.location || null,
