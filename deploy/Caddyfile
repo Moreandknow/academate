@@ -1,0 +1,16 @@
+academate.my.id {
+    encode gzip
+    reverse_proxy 127.0.0.1:8081
+}
+
+www.academate.my.id {
+    redir https://academate.my.id{uri} permanent
+}
+
+api.academate.my.id {
+    encode gzip
+    request_body {
+        max_size 30MB
+    }
+    reverse_proxy 127.0.0.1:8080
+}

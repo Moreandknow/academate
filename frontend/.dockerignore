@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+.nuxt
+.output
+dist
+node_modules
+127.0.0.1
+*.log
+*.md

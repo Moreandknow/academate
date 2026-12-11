@@ -1,0 +1,163 @@
+name: Deploy Academate to Azure VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, pdo_mysql, curl, zip, gd
+          coverage: none
+
+      - name: Install backend dependencies and run tests
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies and typecheck
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+
+  build-and-push:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set lowercase image owner
+        run: echo "OWNER_LOWER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ env.OWNER_LOWER }}/academate-backend:latest
+            ghcr.io/${{ env.OWNER_LOWER }}/academate-backend:${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          build-args: |
+            NUXT_PUBLIC_API_BASE_URL=https://api.academate.my.id/api/v1
+          tags: |
+            ghcr.io/${{ env.OWNER_LOWER }}/academate-frontend:latest
+            ghcr.io/${{ env.OWNER_LOWER }}/academate-frontend:${{ github.sha }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check deployment secrets
+        id: check
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -n "$VPS_HOST" ] && [ -n "$VPS_USER" ] && [ -n "$VPS_SSH_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping VPS deploy until VPS_HOST, VPS_USER, and VPS_SSH_KEY are configured in repository secrets."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ready == 'true'
+
+      - name: Setup SSH agent
+        if: steps.check.outputs.ready == 'true'
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+
+      - name: Add VPS host key
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Sync production compose file
+        if: steps.check.outputs.ready == 'true'
+        run: scp docker-compose.prod.yml "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/academate/docker-compose.prod.yml"
+
+      - name: Deploy containers on VPS
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_ACTOR: ${{ github.actor }}
+        run: |
+          {
+            printf '%s\n' "$GHCR_TOKEN"
+            cat << 'EOF'
+          set -e
+          read -r TOKEN
+          printf '%s\n' "$TOKEN" | docker login ghcr.io --username "__ACTOR__" --password-stdin
+          cd /opt/academate
+          docker compose -f docker-compose.prod.yml pull backend frontend scheduler
+          docker compose -f docker-compose.prod.yml up -d --remove-orphans
+          docker logout ghcr.io >/dev/null 2>&1 || true
+
+          echo "Waiting for backend container health..."
+          for i in $(seq 1 30); do
+            if docker compose -f docker-compose.prod.yml exec -T backend curl -fsS http://127.0.0.1/api/v1/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+
+          docker compose -f docker-compose.prod.yml exec -T backend php artisan migrate --force
+          docker compose -f docker-compose.prod.yml exec -T backend php artisan storage:link --force || true
+          docker compose -f docker-compose.prod.yml exec -T backend php artisan config:cache
+          docker compose -f docker-compose.prod.yml exec -T backend php artisan route:cache
+          docker compose -f docker-compose.prod.yml exec -T backend php artisan view:cache
+          docker compose -f docker-compose.prod.yml restart scheduler
+          docker image prune -f
+          curl -fsS https://api.academate.my.id/api/v1/health
+          EOF
+          } | sed "s/__ACTOR__/${GHCR_ACTOR}/g" | ssh "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "bash -s"
