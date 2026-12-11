@@ -139,25 +139,25 @@ jobs:
           read -r TOKEN
           printf '%s\n' "$TOKEN" | docker login ghcr.io --username "__ACTOR__" --password-stdin
           cd /opt/academate
-          docker compose -f docker-compose.prod.yml pull backend frontend scheduler
-          docker compose -f docker-compose.prod.yml up -d --remove-orphans
+          docker compose -f docker-compose.prod.yml pull backend frontend scheduler </dev/null
+          docker compose -f docker-compose.prod.yml up -d --remove-orphans </dev/null
           docker logout ghcr.io >/dev/null 2>&1 || true
 
           echo "Waiting for backend container health..."
           for i in $(seq 1 30); do
-            if docker compose -f docker-compose.prod.yml exec -T backend curl -fsS http://127.0.0.1/api/v1/health >/dev/null 2>&1; then
+            if docker compose -f docker-compose.prod.yml exec -T backend curl -fsS http://127.0.0.1/api/v1/health </dev/null >/dev/null 2>&1; then
               break
             fi
             sleep 2
           done
 
-          docker compose -f docker-compose.prod.yml exec -T backend php artisan migrate --force
-          docker compose -f docker-compose.prod.yml exec -T backend php artisan storage:link --force || true
-          docker compose -f docker-compose.prod.yml exec -T backend php artisan config:cache
-          docker compose -f docker-compose.prod.yml exec -T backend php artisan route:cache
-          docker compose -f docker-compose.prod.yml exec -T backend php artisan view:cache
-          docker compose -f docker-compose.prod.yml restart scheduler
-          docker image prune -f
+          docker compose -f docker-compose.prod.yml exec -T backend php artisan migrate --force </dev/null
+          docker compose -f docker-compose.prod.yml exec -T backend php artisan storage:link --force </dev/null || true
+          docker compose -f docker-compose.prod.yml exec -T backend php artisan config:cache </dev/null
+          docker compose -f docker-compose.prod.yml exec -T backend php artisan route:cache </dev/null
+          docker compose -f docker-compose.prod.yml exec -T backend php artisan view:cache </dev/null
+          docker compose -f docker-compose.prod.yml restart scheduler </dev/null
+          docker image prune -f </dev/null
           curl -fsS https://api.academate.my.id/api/v1/health
           EOF
           } | sed "s/__ACTOR__/${GHCR_ACTOR}/g" | ssh "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "bash -s"
