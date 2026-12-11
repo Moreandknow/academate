@@ -372,4 +372,112 @@ class ScheduleAndAssignmentTest extends TestCase
             ->assertJsonPath('data.generated_count', 4)
             ->assertJsonPath('data.counts.online', 4);
     }
+
+    public function test_praktikum_classroom_and_moodle_virtual_class_url_behavior(): void
+    {
+        $owner = User::factory()->create(['timezone' => 'Asia/Jakarta']);
+
+        // Regular class requires lecturer_name and supports virtual_class_url + 5 initial offline weeks
+        $this->actingAs($owner)->postJson('/api/v1/classrooms', [
+            'name' => 'Matkul Tanpa Dosen',
+            'class_type' => 'kuliah',
+        ])->assertUnprocessable();
+
+        $kuliahRes = $this->actingAs($owner)->postJson('/api/v1/classrooms', [
+            'name' => 'Keamanan Informasi (3KA04)',
+            'class_type' => 'kuliah',
+            'lecturer_name' => 'Dr. Sari',
+            'default_location' => 'Ruang E322',
+            'virtual_class_url' => 'https://vclass.kampus.ac.id/course/view.php?id=42',
+            'generate_schedule' => true,
+            'schedule_day_of_week' => 1,
+            'schedule_start_clock' => '08:00',
+            'schedule_end_clock' => '10:30',
+            'schedule_time_slot' => '1/2/3',
+            'semester_start_date' => '2030-03-04',
+            'total_meetings' => 7,
+            'initial_mode' => 'offline',
+            'initial_mode_weeks' => 5,
+        ]);
+
+        $kuliahRes->assertCreated()
+            ->assertJsonPath('data.class_type', 'kuliah')
+            ->assertJsonPath('data.virtual_class_url', 'https://vclass.kampus.ac.id/course/view.php?id=42');
+
+        $kuliahId = $kuliahRes->json('data.id');
+        $kuliahSchedules = $this->actingAs($owner)->getJson("/api/v1/classrooms/{$kuliahId}/schedules");
+        $kuliahSchedules->assertOk()
+            ->assertJsonPath('counts.offline', 5)
+            ->assertJsonPath('counts.tbd', 2);
+
+        $meeting6Id = $kuliahSchedules->json('data.5.id');
+        $this->actingAs($owner)->patchJson("/api/v1/schedules/{$meeting6Id}/mode", [
+            'delivery_mode' => 'online',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.location', 'https://vclass.kampus.ac.id/course/view.php?id=42');
+
+        // Praktikum cannot use mixed/tbd mode
+        $this->actingAs($owner)->postJson('/api/v1/classrooms', [
+            'name' => 'Praktikum Basis Data',
+            'class_type' => 'praktikum',
+            'initial_mode' => 'tbd',
+        ])->assertUnprocessable();
+
+        // Praktikum Offline: no lecturer_name, keeps default_location, clears virtual_class_url
+        $prakOff = $this->actingAs($owner)->postJson('/api/v1/classrooms', [
+            'name' => 'Praktikum Basis Data (3KA04)',
+            'class_type' => 'praktikum',
+            'default_location' => 'Lab Terpadu Lt. 3',
+            'virtual_class_url' => 'https://should-be-ignored.example.com',
+            'generate_schedule' => true,
+            'schedule_day_of_week' => 4,
+            'schedule_start_clock' => '13:00',
+            'schedule_end_clock' => '15:30',
+            'schedule_time_slot' => '6/7/8',
+            'semester_start_date' => '2030-03-07',
+            'total_meetings' => 6,
+            'initial_mode' => 'offline',
+        ]);
+
+        $prakOff->assertCreated()
+            ->assertJsonPath('data.class_type', 'praktikum')
+            ->assertJsonPath('data.lecturer_name', null)
+            ->assertJsonPath('data.default_location', 'Lab Terpadu Lt. 3')
+            ->assertJsonPath('data.virtual_class_url', null);
+
+        $this->actingAs($owner)->getJson("/api/v1/classrooms/{$prakOff->json('data.id')}/schedules")
+            ->assertOk()
+            ->assertJsonPath('counts.offline', 6)
+            ->assertJsonPath('data.0.category', 'praktikum')
+            ->assertJsonPath('data.0.location', 'Lab Terpadu Lt. 3');
+
+        // Praktikum Online: no lecturer_name, clears default_location, keeps virtual_class_url
+        $prakOn = $this->actingAs($owner)->postJson('/api/v1/classrooms', [
+            'name' => 'Praktikum Pemrograman Web (3KA04)',
+            'class_type' => 'praktikum',
+            'default_location' => 'Should Be Ignored',
+            'virtual_class_url' => 'https://vclass.kampus.ac.id/mod/bbb/123',
+            'generate_schedule' => true,
+            'schedule_day_of_week' => 5,
+            'schedule_start_clock' => '10:00',
+            'schedule_end_clock' => '11:40',
+            'schedule_time_slot' => '3/4',
+            'semester_start_date' => '2030-03-08',
+            'total_meetings' => 5,
+            'initial_mode' => 'online',
+        ]);
+
+        $prakOn->assertCreated()
+            ->assertJsonPath('data.class_type', 'praktikum')
+            ->assertJsonPath('data.lecturer_name', null)
+            ->assertJsonPath('data.default_location', null)
+            ->assertJsonPath('data.virtual_class_url', 'https://vclass.kampus.ac.id/mod/bbb/123');
+
+        $this->actingAs($owner)->getJson("/api/v1/classrooms/{$prakOn->json('data.id')}/schedules")
+            ->assertOk()
+            ->assertJsonPath('counts.online', 5)
+            ->assertJsonPath('data.0.category', 'praktikum')
+            ->assertJsonPath('data.0.location', 'https://vclass.kampus.ac.id/mod/bbb/123');
+    }
 }

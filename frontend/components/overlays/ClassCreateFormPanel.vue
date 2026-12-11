@@ -2,44 +2,140 @@
   <form class="space-y-3.5" @submit.prevent="submitCreate">
     <CommonErrorAlert :message="errorMsg" @dismiss="errorMsg = ''" />
 
-    <div class="grid gap-3.5 sm:grid-cols-2">
-      <div class="space-y-1.5">
-        <label class="block text-xs font-semibold text-dc-body">Nama Mata Kuliah &amp; Kelas *</label>
-        <input
-          v-model.trim="createForm.name"
-          type="text"
-          required
-          placeholder="Pemrograman Web (3KA04)"
-          class="dc-input"
-        />
-      </div>
-      <div class="space-y-1.5">
-        <label class="block text-xs font-semibold text-dc-body">Dosen Pengampu *</label>
-        <input
-          v-model.trim="createForm.lecturer_name"
-          type="text"
-          required
-          placeholder="Ir. Budi Santoso, M.Kom."
-          class="dc-input"
-        />
+    <!-- Jenis Kelas Switcher -->
+    <div class="space-y-1.5">
+      <label class="block text-xs font-semibold text-dc-body">Jenis Kelas</label>
+      <div class="dc-tab-track w-full grid grid-cols-2">
+        <button
+          type="button"
+          :class="['dc-tab-item text-center', createForm.class_type === 'kuliah' ? 'dc-tab-item-active' : '']"
+          @click="switchClassType('kuliah')"
+        >
+          Mata Kuliah
+        </button>
+        <button
+          type="button"
+          :class="['dc-tab-item text-center', createForm.class_type === 'praktikum' ? 'dc-tab-item-active' : '']"
+          @click="switchClassType('praktikum')"
+        >
+          Praktikum
+        </button>
       </div>
     </div>
 
-    <div class="grid gap-3.5 sm:grid-cols-2">
+    <!-- Mata Kuliah Regular -->
+    <template v-if="createForm.class_type === 'kuliah'">
+      <div class="grid gap-3.5 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Nama Mata Kuliah &amp; Kelas *</label>
+          <input
+            v-model.trim="createForm.name"
+            type="text"
+            required
+            placeholder="Pemrograman Web (3KA04)"
+            class="dc-input"
+          />
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Dosen Pengampu *</label>
+          <input
+            v-model.trim="createForm.lecturer_name"
+            type="text"
+            required
+            placeholder="Ir. Budi Santoso, M.Kom."
+            class="dc-input"
+          />
+        </div>
+      </div>
+
+      <div class="grid gap-3.5 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Ruangan Kuliah</label>
+          <input
+            v-model.trim="createForm.default_location"
+            type="text"
+            placeholder="Lab Internet G2 / Ruang E422"
+            class="dc-input"
+          />
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Semester</label>
+          <CommonBaseSelect v-model="createForm.semester" :options="semesterOptions" />
+        </div>
+      </div>
+
       <div class="space-y-1.5">
-        <label class="block text-xs font-semibold text-dc-body">Ruangan / Tautan Kuliah</label>
+        <label class="block text-xs font-semibold text-dc-body">Link Virtual Class (Moodle)</label>
         <input
-          v-model.trim="createForm.default_location"
-          type="text"
-          placeholder="Lab Internet G2"
-          class="dc-input"
+          v-model.trim="createForm.virtual_class_url"
+          type="url"
+          placeholder="https://vclass.kampus.ac.id/course/..."
+          class="dc-input font-mono text-xs"
         />
       </div>
-      <div class="space-y-1.5">
-        <label class="block text-xs font-semibold text-dc-body">Semester</label>
-        <CommonBaseSelect v-model="createForm.semester" :options="semesterOptions" />
+    </template>
+
+    <!-- Kelas Praktikum (Tanpa Dosen Pengampu, Offline / Online saja) -->
+    <template v-else>
+      <div class="grid gap-3.5 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Nama Kelas Praktikum *</label>
+          <input
+            v-model.trim="createForm.name"
+            type="text"
+            required
+            placeholder="Praktikum Basis Data (3KA04)"
+            class="dc-input"
+          />
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Semester</label>
+          <CommonBaseSelect v-model="createForm.semester" :options="semesterOptions" />
+        </div>
       </div>
-    </div>
+
+      <div class="grid gap-3.5 sm:grid-cols-2 items-start">
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Pelaksanaan Praktikum</label>
+          <div class="dc-tab-track w-full grid grid-cols-2">
+            <button
+              type="button"
+              :class="['dc-tab-item text-center', praktikumMode === 'offline' ? 'dc-tab-item-active' : '']"
+              @click="setPraktikumMode('offline')"
+            >
+              Offline
+            </button>
+            <button
+              type="button"
+              :class="['dc-tab-item text-center', praktikumMode === 'online' ? 'dc-tab-item-active' : '']"
+              @click="setPraktikumMode('online')"
+            >
+              Online
+            </button>
+          </div>
+        </div>
+
+        <div v-if="praktikumMode === 'offline'" class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Ruangan Praktikum</label>
+          <input
+            v-model.trim="createForm.default_location"
+            type="text"
+            placeholder="Lab Terpadu Lt. 3"
+            class="dc-input"
+          />
+        </div>
+
+        <div v-else class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Link Praktikum Online</label>
+          <input
+            v-model.trim="createForm.virtual_class_url"
+            type="url"
+            placeholder="https://vclass.kampus.ac.id/... atau link meeting"
+            class="dc-input font-mono text-xs"
+          />
+        </div>
+      </div>
+    </template>
 
     <!-- Optional Recurring Base Schedule Generator -->
     <div class="rounded-xl border border-dc-border bg-dc-surface2/45 p-3.5 space-y-3">
@@ -69,7 +165,12 @@
         </button>
       </div>
 
-      <ClassroomsBaseScheduleFields v-if="generateSchedule" v-model="baseSchedule" />
+      <ClassroomsBaseScheduleFields
+        v-if="generateSchedule"
+        v-model="baseSchedule"
+        :class-type="createForm.class_type"
+        :hide-pattern="createForm.class_type === 'praktikum'"
+      />
     </div>
 
     <div v-if="!generateSchedule" class="space-y-1.5">
@@ -87,7 +188,7 @@
       <textarea
         v-model.trim="createForm.description"
         rows="2"
-        placeholder="Deskripsi mata kuliah (opsional)"
+        placeholder="Deskripsi kelas (opsional)"
         class="dc-input"
       />
     </div>
@@ -108,7 +209,7 @@ import { Loader2, Plus } from 'lucide-vue-next'
 import type { BaseScheduleFormModel } from '~/components/classrooms/BaseScheduleFields.vue'
 import { extractApiError } from '~/composables/useApi'
 import { slotToClockRange, useScheduleSlots } from '~/composables/useScheduleSlots'
-import type { Classroom, ScheduleDeliveryMode } from '~/types/academate'
+import type { Classroom, ClassroomType, ScheduleDeliveryMode } from '~/types/academate'
 
 const emit = defineEmits<{
   cancel: []
@@ -130,13 +231,16 @@ const semesterOptions = [
 
 const createForm = reactive({
   name: '',
+  class_type: 'kuliah' as ClassroomType,
   lecturer_name: '',
   default_location: '',
+  virtual_class_url: '',
   semester: 'Ganjil 2026/2027',
   schedule_summary: '',
   description: '',
 })
 
+const praktikumMode = ref<'offline' | 'online'>('offline')
 const submitting = ref(false)
 const errorMsg = ref('')
 const generateSchedule = ref(true)
@@ -155,7 +259,7 @@ function createDefaultBaseSchedule(): BaseScheduleFormModel {
     semester_start_date: todayKey,
     total_meetings: 14,
     pattern: 'hybrid_offline',
-    initial_mode_weeks: 6,
+    initial_mode_weeks: 5,
     remind_before_minutes: 30,
     slot_config_start: slotConfig.value.startClock,
     slot_config_minutes: slotConfig.value.slotMinutes,
@@ -164,18 +268,52 @@ function createDefaultBaseSchedule(): BaseScheduleFormModel {
 
 const baseSchedule = ref<BaseScheduleFormModel>(createDefaultBaseSchedule())
 
+function switchClassType(nextType: ClassroomType) {
+  createForm.class_type = nextType
+  if (nextType === 'praktikum') {
+    baseSchedule.value.pattern = praktikumMode.value === 'online' ? 'all_online' : 'all_offline'
+  } else {
+    baseSchedule.value.pattern = 'hybrid_offline'
+    baseSchedule.value.initial_mode_weeks = 5
+  }
+}
+
+function setPraktikumMode(mode: 'offline' | 'online') {
+  praktikumMode.value = mode
+  baseSchedule.value.pattern = mode === 'online' ? 'all_online' : 'all_offline'
+}
+
 async function submitCreate() {
   errorMsg.value = ''
   submitting.value = true
   try {
-    let payload: Record<string, unknown> = { ...createForm }
+    const isPraktikum = createForm.class_type === 'praktikum'
+
+    let payload: Record<string, unknown> = {
+      name: createForm.name,
+      class_type: createForm.class_type,
+      lecturer_name: isPraktikum ? null : createForm.lecturer_name,
+      default_location: isPraktikum && praktikumMode.value === 'online'
+        ? null
+        : (createForm.default_location || null),
+      virtual_class_url: isPraktikum && praktikumMode.value === 'offline'
+        ? null
+        : (createForm.virtual_class_url || null),
+      semester: createForm.semester,
+      schedule_summary: createForm.schedule_summary || null,
+      description: createForm.description || null,
+      initial_mode: isPraktikum ? praktikumMode.value : undefined,
+    }
+
     if (generateSchedule.value) {
       const b = baseSchedule.value
       let initialMode: ScheduleDeliveryMode = 'tbd'
       let initialModeWeeks: number | null = null
-      if (b.pattern === 'hybrid_offline') {
+      if (isPraktikum) {
+        initialMode = praktikumMode.value
+      } else if (b.pattern === 'hybrid_offline') {
         initialMode = 'offline'
-        initialModeWeeks = b.initial_mode_weeks
+        initialModeWeeks = 5
       } else if (b.pattern === 'all_offline') {
         initialMode = 'offline'
       } else if (b.pattern === 'all_online') {

@@ -135,7 +135,7 @@ const classSelectOptions = computed<BaseSelectOption[]>(() =>
   props.classes.map((c) => ({
     value: c.id,
     label: c.name,
-    description: `${c.lecturer_name}${c.default_location ? ` · ${c.default_location}` : ''}`,
+    description: [c.lecturer_name || (c.class_type === 'praktikum' ? 'Praktikum' : ''), c.default_location].filter(Boolean).join(' · '),
     badge: c.my_role === 'owner' ? 'Ketua' : undefined,
     badgeVariant: 'mint',
   }))

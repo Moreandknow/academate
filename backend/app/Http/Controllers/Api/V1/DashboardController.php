@@ -37,7 +37,7 @@ class DashboardController extends Controller
         $todaySchedules = $activeClassIds->isNotEmpty()
             ? Schedule::whereIn('class_id', $activeClassIds)
                 ->whereBetween('start_time', [$todayStartUtc, $todayEndUtc])
-                ->with(['classroom:id,name,lecturer_name,class_code,default_location,owner_id', 'attachments'])
+                ->with(['classroom:id,name,lecturer_name,class_code,class_type,default_location,virtual_class_url,owner_id', 'attachments'])
                 ->orderBy('start_time')
                 ->get()
             : collect();

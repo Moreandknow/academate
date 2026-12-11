@@ -75,9 +75,14 @@
       >
         <div class="space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <CommonStatusBadge :variant="cls.my_role === 'owner' ? 'mint' : 'neutral'">
-              {{ cls.my_role === 'owner' ? 'Ketua Kelas' : 'Anggota' }}
-            </CommonStatusBadge>
+            <div class="flex items-center gap-1.5">
+              <CommonStatusBadge :variant="cls.my_role === 'owner' ? 'mint' : 'neutral'">
+                {{ cls.my_role === 'owner' ? 'Ketua Kelas' : 'Anggota' }}
+              </CommonStatusBadge>
+              <CommonStatusBadge v-if="cls.class_type === 'praktikum'" variant="cyan">
+                Praktikum
+              </CommonStatusBadge>
+            </div>
 
             <div class="flex items-center gap-1.5">
               <button
@@ -104,7 +109,7 @@
           <div>
             <h3 class="text-base font-bold text-white leading-snug">{{ cls.name }}</h3>
             <p class="text-xs text-dc-fgMuted mt-1">
-              {{ cls.lecturer_name }}
+              {{ cls.lecturer_name || (cls.class_type === 'praktikum' ? 'Kelas Praktikum' : 'Mata Kuliah') }}
               <template v-if="cls.schedule_summary"> · {{ cls.schedule_summary }}</template>
             </p>
           </div>

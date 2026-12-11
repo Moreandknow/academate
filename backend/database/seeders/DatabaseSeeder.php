@@ -92,7 +92,7 @@ class DatabaseSeeder extends Seeder
                     'semester_start_date' => now('Asia/Jakarta')->subWeeks(7)->toDateString(),
                     'total_meetings' => 14,
                     'initial_mode' => 'offline',
-                    'initial_mode_weeks' => 6,
+                    'initial_mode_weeks' => 5,
                     'slot_config_start' => '07:30',
                     'slot_config_minutes' => 60,
                     'description' => 'Perancangan ERD, normalisasi 1NF–BCNF, SQL lanjutan, view, trigger, dan optimasi query.',

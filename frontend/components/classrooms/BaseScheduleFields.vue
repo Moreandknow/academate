@@ -44,9 +44,9 @@
       @update:slot-config="(cfg) => patch({ slot_config_start: cfg.startClock, slot_config_minutes: cfg.slotMinutes })"
     />
 
-    <!-- Initial Delivery Mode Pattern & Weeks -->
-    <div class="grid gap-3 sm:grid-cols-2">
-      <div class="space-y-1.5">
+    <!-- Initial Delivery Mode Pattern & Reminder -->
+    <div :class="['grid gap-3', hidePattern ? 'sm:grid-cols-1' : 'sm:grid-cols-2']">
+      <div v-if="!hidePattern" class="space-y-1.5">
         <label class="block text-xs font-semibold text-dc-body">Pola Status Pertemuan</label>
         <CommonBaseSelect
           :model-value="modelValue.pattern"
@@ -55,19 +55,7 @@
         />
       </div>
 
-      <div v-if="modelValue.pattern === 'hybrid_offline'" class="space-y-1.5">
-        <label class="block text-xs font-semibold text-dc-body">Jumlah Minggu Awal Offline</label>
-        <input
-          :value="modelValue.initial_mode_weeks"
-          type="number"
-          min="1"
-          :max="modelValue.total_meetings"
-          class="dc-input font-mono text-xs"
-          @input="(e) => patch({ initial_mode_weeks: Math.max(1, Math.min(modelValue.total_meetings, Number((e.target as HTMLInputElement).value) || 1)) })"
-        />
-      </div>
-
-      <div v-else class="space-y-1.5">
+      <div class="space-y-1.5">
         <label class="block text-xs font-semibold text-dc-body">Pengingat Sebelum Kelas</label>
         <CommonBaseSelect
           :model-value="modelValue.remind_before_minutes"
@@ -75,15 +63,6 @@
           @update:model-value="(v) => patch({ remind_before_minutes: Number(v) ?? 30 })"
         />
       </div>
-    </div>
-
-    <div v-if="modelValue.pattern === 'hybrid_offline'" class="space-y-1.5">
-      <label class="block text-xs font-semibold text-dc-body">Pengingat Sebelum Kelas</label>
-      <CommonBaseSelect
-        :model-value="modelValue.remind_before_minutes"
-        :options="REMINDER_OPTIONS"
-        @update:model-value="(v) => patch({ remind_before_minutes: Number(v) ?? 30 })"
-      />
     </div>
 
     <!-- Crisp Live Summary Preview -->
@@ -99,7 +78,7 @@ import {
   REMINDER_OPTIONS,
   WEEKDAY_OPTIONS,
 } from '~/composables/useScheduleSlots'
-import type { ScheduleDeliveryMode } from '~/types/academate'
+import type { ClassroomType } from '~/types/academate'
 
 export type BaseModePattern = 'hybrid_offline' | 'all_offline' | 'all_online' | 'all_tbd'
 
@@ -117,9 +96,17 @@ export interface BaseScheduleFormModel {
   slot_config_minutes: number
 }
 
-const props = defineProps<{
-  modelValue: BaseScheduleFormModel
-}>()
+const props = withDefaults(
+  defineProps<{
+    modelValue: BaseScheduleFormModel
+    classType?: ClassroomType
+    hidePattern?: boolean
+  }>(),
+  {
+    classType: 'kuliah',
+    hidePattern: false,
+  }
+)
 
 const emit = defineEmits<{
   'update:modelValue': [value: BaseScheduleFormModel]
@@ -127,22 +114,22 @@ const emit = defineEmits<{
 
 const { tzShortLabel } = useDateTime()
 
-const patternOptions = [
+const kuliahPatternOptions = [
   {
     value: 'hybrid_offline',
-    label: 'Awal Offline, sisanya fleksibel',
-    description: 'Pertemuan awal tatap muka, minggu berikutnya diatur menyusul',
+    label: '5 Minggu Pertama Offline, sisanya TBD',
+    description: 'Pertemuan 1–5 Offline, pertemuan 6 dan seterusnya Belum Ditentukan',
     dotClass: 'bg-dc-mint',
   },
   {
     value: 'all_offline',
-    label: 'Semua Offline',
+    label: 'Offline',
     description: 'Seluruh pertemuan otomatis bertanda tatap muka',
     dotClass: 'bg-dc-mint',
   },
   {
     value: 'all_online',
-    label: 'Semua Online',
+    label: 'Online',
     description: 'Seluruh pertemuan otomatis bertanda daring',
     dotClass: 'bg-dc-cyan',
   },
@@ -153,6 +140,25 @@ const patternOptions = [
     dotClass: 'bg-dc-amber',
   },
 ]
+
+const praktikumPatternOptions = [
+  {
+    value: 'all_offline',
+    label: 'Offline',
+    description: 'Seluruh pertemuan praktikum dilaksanakan tatap muka',
+    dotClass: 'bg-dc-mint',
+  },
+  {
+    value: 'all_online',
+    label: 'Online',
+    description: 'Seluruh pertemuan praktikum dilaksanakan secara daring',
+    dotClass: 'bg-dc-cyan',
+  },
+]
+
+const patternOptions = computed(() =>
+  props.classType === 'praktikum' ? praktikumPatternOptions : kuliahPatternOptions
+)
 
 let latestModel: BaseScheduleFormModel = { ...props.modelValue }
 
@@ -184,8 +190,11 @@ function onStartDateChange(val: string) {
 }
 
 function onPatternChange(val: string | number | null) {
-  const next = (val || 'hybrid_offline') as BaseModePattern
-  patch({ pattern: next })
+  const next = (val || (props.classType === 'praktikum' ? 'all_offline' : 'hybrid_offline')) as BaseModePattern
+  patch({
+    pattern: next,
+    initial_mode_weeks: next === 'hybrid_offline' ? 5 : latestModel.initial_mode_weeks,
+  })
 }
 
 const previewText = computed(() => {
@@ -195,12 +204,14 @@ const previewText = computed(() => {
   const timeText = `${slotText}${m.schedule_start_clock || '--:--'}–${m.schedule_end_clock || '--:--'} ${tzShortLabel.value}`
 
   let modeSummary = 'semua pertemuan Belum Ditentukan'
-  if (m.pattern === 'hybrid_offline') {
-    const k = Math.max(1, Math.min(m.total_meetings, m.initial_mode_weeks || 6))
+  if (props.classType === 'praktikum') {
+    modeSummary = m.pattern === 'all_online' ? 'semua pertemuan Online' : 'semua pertemuan Offline'
+  } else if (m.pattern === 'hybrid_offline') {
+    const k = Math.min(m.total_meetings, 5)
     modeSummary =
       k >= m.total_meetings
         ? `Pertemuan 1–${m.total_meetings} Offline`
-        : `Pertemuan 1–${k} Offline, Pertemuan ${k + 1}–${m.total_meetings} Belum Ditentukan`
+        : `Pertemuan 1–5 Offline, Pertemuan 6–${m.total_meetings} Belum Ditentukan`
   } else if (m.pattern === 'all_offline') {
     modeSummary = 'semua pertemuan Offline'
   } else if (m.pattern === 'all_online') {

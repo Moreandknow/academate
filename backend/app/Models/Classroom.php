@@ -12,8 +12,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Table('classes')]
 #[Fillable([
     'name',
+    'class_type',
     'lecturer_name',
     'default_location',
+    'virtual_class_url',
     'semester',
     'schedule_summary',
     'schedule_day_of_week',

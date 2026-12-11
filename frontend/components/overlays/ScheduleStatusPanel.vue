@@ -65,6 +65,14 @@
             >
               Isi {{ selectedStatusClassroom.default_location }}
             </button>
+            <button
+              v-else-if="statusForm.delivery_mode === 'online' && selectedStatusClassroom?.virtual_class_url"
+              type="button"
+              class="text-[11px] font-semibold text-dc-cyan hover:underline"
+              @click="statusForm.location = selectedStatusClassroom.virtual_class_url || ''"
+            >
+              Isi Virtual Class
+            </button>
           </div>
           <input
             v-model.trim="statusForm.location"
@@ -150,7 +158,7 @@ const ownerClassSelectOptions = computed<BaseSelectOption[]>(() =>
   ownerClasses.value.map((c) => ({
     value: c.id,
     label: c.name,
-    description: `${c.lecturer_name}${c.default_location ? ` · ${c.default_location}` : ''}`,
+    description: [c.lecturer_name || (c.class_type === 'praktikum' ? 'Praktikum' : ''), c.default_location].filter(Boolean).join(' · '),
   }))
 )
 
@@ -250,11 +258,16 @@ watch(
   () => statusForm.delivery_mode,
   (nextMode) => {
     const defaultLoc = selectedStatusClassroom.value?.default_location || ''
+    const virtualUrl = selectedStatusClassroom.value?.virtual_class_url || ''
     if (nextMode === 'offline') {
       if (!statusForm.location || isHttpUrl(statusForm.location)) {
         statusForm.location = defaultLoc
       }
-    } else if (defaultLoc && statusForm.location === defaultLoc) {
+    } else if (nextMode === 'online') {
+      if (!statusForm.location || (defaultLoc && statusForm.location === defaultLoc)) {
+        statusForm.location = virtualUrl
+      }
+    } else if ((defaultLoc && statusForm.location === defaultLoc) || (virtualUrl && statusForm.location === virtualUrl)) {
       statusForm.location = ''
     }
   }

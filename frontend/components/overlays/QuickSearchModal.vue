@@ -50,7 +50,9 @@
             </span>
             <div class="min-w-0">
               <div class="text-xs font-bold text-white truncate">{{ cls.name }}</div>
-              <div class="text-[11px] text-dc-fgMuted truncate">{{ cls.lecturer_name }} · {{ cls.class_code }}</div>
+              <div class="text-[11px] text-dc-fgMuted truncate">
+                {{ cls.lecturer_name || (cls.class_type === 'praktikum' ? 'Kelas Praktikum' : 'Mata Kuliah') }} · {{ cls.class_code }}
+              </div>
             </div>
           </div>
           <button type="button" class="dc-btn-secondary px-3 py-1.5 text-xs shrink-0" @click="go(`/classrooms/${cls.id}`)">

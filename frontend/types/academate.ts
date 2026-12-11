@@ -44,20 +44,26 @@ export interface Attachment {
   created_at: string
 }
 
+export type ClassroomType = 'kuliah' | 'praktikum'
+
 export interface ClassroomSummaryMini {
   id: number
   name: string
   class_code: string
-  lecturer_name?: string
+  class_type?: ClassroomType
+  lecturer_name?: string | null
   default_location?: string | null
+  virtual_class_url?: string | null
   owner_id?: number
 }
 
 export interface Classroom {
   id: number
   name: string
-  lecturer_name: string
+  class_type?: ClassroomType
+  lecturer_name: string | null
   default_location: string | null
+  virtual_class_url?: string | null
   semester: string
   schedule_summary: string | null
   schedule_day_of_week?: number | null

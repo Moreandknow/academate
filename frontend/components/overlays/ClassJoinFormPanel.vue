@@ -31,7 +31,7 @@
       <div>
         <div class="text-xs font-bold text-white">{{ lookupResult.name }}</div>
         <div class="text-[11px] text-dc-fgMuted mt-0.5">
-          {{ lookupResult.lecturer_name }} · {{ lookupResult.members_count }} anggota
+          {{ lookupResult.lecturer_name || (lookupResult.class_type === 'praktikum' ? 'Kelas Praktikum' : 'Mata Kuliah') }} · {{ lookupResult.members_count }} anggota
         </div>
       </div>
       <CommonStatusBadge :variant="lookupResult.already_joined ? 'amber' : 'mint'">
@@ -70,7 +70,8 @@ const errorMsg = ref('')
 const lookupResult = ref<{
   id: number
   name: string
-  lecturer_name: string
+  class_type?: 'kuliah' | 'praktikum'
+  lecturer_name: string | null
   semester: string
   class_code: string
   members_count: number

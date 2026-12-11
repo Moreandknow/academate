@@ -67,6 +67,14 @@
         >
           Gunakan {{ selectedSchedClassroom.default_location }}
         </button>
+        <button
+          v-else-if="schedForm.delivery_mode === 'online' && selectedSchedClassroom?.virtual_class_url"
+          type="button"
+          class="text-[11px] font-semibold text-dc-cyan hover:underline"
+          @click="schedForm.location = selectedSchedClassroom.virtual_class_url || ''"
+        >
+          Gunakan Virtual Class
+        </button>
       </div>
       <input
         v-model.trim="schedForm.location"
@@ -160,7 +168,7 @@ const classSelectOptions = computed<BaseSelectOption[]>(() =>
   props.classes.map((c) => ({
     value: c.id,
     label: c.name,
-    description: `${c.lecturer_name}${c.default_location ? ` · ${c.default_location}` : ''}`,
+    description: [c.lecturer_name || (c.class_type === 'praktikum' ? 'Praktikum' : ''), c.default_location].filter(Boolean).join(' · '),
     badge: c.my_role === 'owner' ? 'Ketua' : undefined,
     badgeVariant: 'mint',
   }))
@@ -198,13 +206,17 @@ watch(
     const cls = list.find((c) => c.id === classId)
     if (!cls || lastAutoClassId.value === cls.id) return
     lastAutoClassId.value = cls.id
-    if ((cls.schedules_count || 0) > 0 || cls.schedule_day_of_week) {
+    if (cls.class_type === 'praktikum') {
+      schedForm.category = 'praktikum'
+    } else if ((cls.schedules_count || 0) > 0 || cls.schedule_day_of_week) {
       schedForm.category = 'pengganti'
     } else {
       schedForm.category = 'kuliah'
     }
     if (schedForm.delivery_mode === 'offline' && !schedForm.location && cls.default_location) {
       schedForm.location = cls.default_location
+    } else if (schedForm.delivery_mode === 'online' && !schedForm.location && cls.virtual_class_url) {
+      schedForm.location = cls.virtual_class_url
     }
   },
   { immediate: true }
@@ -214,14 +226,17 @@ watch(
   () => schedForm.delivery_mode,
   (nextMode) => {
     const defaultLoc = selectedSchedClassroom.value?.default_location || ''
+    const virtualUrl = selectedSchedClassroom.value?.virtual_class_url || ''
     if (nextMode === 'offline') {
       if (!schedForm.location || isHttpUrl(schedForm.location)) {
         schedForm.location = defaultLoc
       }
-    } else if (nextMode === 'online' || nextMode === 'tbd') {
-      if (defaultLoc && schedForm.location === defaultLoc) {
-        schedForm.location = ''
+    } else if (nextMode === 'online') {
+      if (!schedForm.location || (defaultLoc && schedForm.location === defaultLoc)) {
+        schedForm.location = virtualUrl
       }
+    } else if ((defaultLoc && schedForm.location === defaultLoc) || (virtualUrl && schedForm.location === virtualUrl)) {
+      schedForm.location = ''
     }
   }
 )

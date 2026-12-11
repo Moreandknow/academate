@@ -8,6 +8,8 @@ export interface SlotConfig {
 
 const SLOT_CONFIG_STORAGE_KEY = 'academate_slot_config_v1'
 
+export const MAX_SLOTS_PER_SESSION = 3
+
 export const DEFAULT_SLOT_CONFIG: SlotConfig = {
   startClock: '07:30',
   slotMinutes: 60,
@@ -203,7 +205,8 @@ export function formatSlotLabel(startSlot: number, endSlot: number): string {
 
 export function parseSlotLabel(
   input: string | null | undefined,
-  totalSlots = 14
+  totalSlots = 14,
+  maxSlots = MAX_SLOTS_PER_SESSION
 ): { startSlot: number; endSlot: number } | null {
   if (!input) return null
   const cleaned = input.trim().replace(/\s+/g, '')
@@ -216,7 +219,8 @@ export function parseSlotLabel(
 
   if (nums.length === 0) return null
   const start = Math.min(...nums)
-  const end = Math.max(...nums)
+  const rawEnd = Math.max(...nums)
+  const end = Math.min(totalSlots, rawEnd, start + Math.max(1, maxSlots) - 1)
   return { startSlot: start, endSlot: end }
 }
 

@@ -36,6 +36,7 @@
             class="dc-input !w-36 py-1.5 px-2.5 font-mono text-xs"
             @input="onSlotTextInput"
           />
+          <span class="text-[10px] text-dc-fgLight whitespace-nowrap">Maks. 3 sesi</span>
         </div>
 
         <button
@@ -97,7 +98,7 @@
             Sesi <span class="font-mono font-bold text-white">{{ formatSlotLabel(activeRange.startSlot, activeRange.endSlot) }}</span>
           </template>
           <template v-else>
-            Klik slot awal lalu slot akhir untuk rentang sesi
+            Klik slot awal lalu slot akhir (maks. 3 sesi)
           </template>
         </span>
         <span class="font-mono font-semibold text-dc-cyan">
@@ -148,6 +149,7 @@
 <script setup lang="ts">
 import { SlidersHorizontal } from 'lucide-vue-next'
 import {
+  MAX_SLOTS_PER_SESSION,
   addMinutesToClock,
   formatSlotLabel,
   getSlotTimesList,
@@ -200,9 +202,11 @@ const durationConfigOptions = [
 
 const manualDurationPresets = [
   { minutes: 50, label: '+50 mnt' },
+  { minutes: 60, label: '+60 mnt' },
   { minutes: 100, label: '+100 mnt' },
-  { minutes: 120, label: '+2 jam' },
-  { minutes: 180, label: '+3 jam' },
+  { minutes: 120, label: '+120 mnt' },
+  { minutes: 150, label: '+150 mnt' },
+  { minutes: 180, label: '+180 mnt' },
 ]
 
 const slotList = computed(() => getSlotTimesList(slotConfig.value))
@@ -239,7 +243,7 @@ function handleSlotClick(slot: number) {
     applyRange(slot, slot)
     return
   }
-  if (cur.startSlot === cur.endSlot && slot > cur.startSlot) {
+  if (cur.startSlot === cur.endSlot && slot > cur.startSlot && slot - cur.startSlot + 1 <= MAX_SLOTS_PER_SESSION) {
     applyRange(cur.startSlot, slot)
     return
   }
@@ -252,7 +256,7 @@ function isSlotInSelectedRange(slot: number): boolean {
 }
 
 function onSlotTextInput() {
-  const parsed = parseSlotLabel(slotTextInput.value, slotConfig.value.totalSlots)
+  const parsed = parseSlotLabel(slotTextInput.value, slotConfig.value.totalSlots, MAX_SLOTS_PER_SESSION)
   if (!parsed) {
     activeRange.value = null
     emit('update:timeSlotLabel', null)
@@ -260,6 +264,10 @@ function onSlotTextInput() {
   }
   activeRange.value = parsed
   const label = formatSlotLabel(parsed.startSlot, parsed.endSlot)
+  const rawNums = slotTextInput.value.trim().split(/[\/,\-]+/).filter(Boolean)
+  if (rawNums.length > MAX_SLOTS_PER_SESSION) {
+    slotTextInput.value = label
+  }
   const clocks = slotToClockRange(parsed.startSlot, parsed.endSlot, slotConfig.value)
   emit('update:timeSlotLabel', label)
   emit('update:startTime', clocks.startTime)

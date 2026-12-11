@@ -105,7 +105,7 @@ const classSelectOptions = computed<BaseSelectOption[]>(() =>
   classes.value.map((c) => ({
     value: c.id,
     label: c.name,
-    description: c.lecturer_name,
+    description: c.lecturer_name || (c.class_type === 'praktikum' ? 'Kelas Praktikum' : undefined),
   }))
 )
 

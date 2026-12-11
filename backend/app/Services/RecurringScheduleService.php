@@ -129,13 +129,20 @@ class RecurringScheduleService
                 $mode = $initialMode;
             }
 
+            $scheduleCategory = ($classroom->class_type === 'praktikum') ? 'praktikum' : 'kuliah';
+            $resolvedLocation = match ($mode) {
+                'offline' => $classroom->default_location,
+                'online' => $classroom->virtual_class_url,
+                default => null,
+            };
+
             $schedule = Schedule::create([
                 'class_id' => $classroom->id,
                 'created_by' => $actor->id,
                 'title' => "Pertemuan {$meeting}",
-                'category' => 'kuliah',
+                'category' => $scheduleCategory,
                 'delivery_mode' => $mode,
-                'location' => $mode === 'offline' ? $classroom->default_location : null,
+                'location' => $resolvedLocation,
                 'description' => null,
                 'start_time' => $startUtc,
                 'end_time' => $endUtc,

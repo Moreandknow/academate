@@ -82,6 +82,14 @@
             Default Kelas
           </button>
           <button
+            v-else-if="quickMode.delivery_mode === 'online' && schedule.classroom?.virtual_class_url && quickMode.location !== schedule.classroom.virtual_class_url"
+            type="button"
+            class="dc-btn-secondary py-2 px-3 text-xs shrink-0"
+            @click="quickMode.location = schedule.classroom?.virtual_class_url || ''"
+          >
+            Virtual Class
+          </button>
+          <button
             type="button"
             class="dc-btn-primary py-2 px-3.5 text-xs shrink-0"
             :disabled="savingMode || !quickModeDirty"
@@ -286,11 +294,16 @@ watch(
   () => quickMode.delivery_mode,
   (nextMode) => {
     const defaultLoc = schedule.value?.classroom?.default_location || ''
+    const virtualUrl = schedule.value?.classroom?.virtual_class_url || ''
     if (nextMode === 'offline') {
       if (!quickMode.location || isHttpUrl(quickMode.location)) {
         quickMode.location = defaultLoc
       }
-    } else if (defaultLoc && quickMode.location === defaultLoc) {
+    } else if (nextMode === 'online') {
+      if (!quickMode.location || (defaultLoc && quickMode.location === defaultLoc)) {
+        quickMode.location = virtualUrl
+      }
+    } else if ((defaultLoc && quickMode.location === defaultLoc) || (virtualUrl && quickMode.location === virtualUrl)) {
       quickMode.location = ''
     }
   }

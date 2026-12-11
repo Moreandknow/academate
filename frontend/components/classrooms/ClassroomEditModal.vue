@@ -3,22 +3,88 @@
     <form class="space-y-4" @submit.prevent="submit">
       <CommonErrorAlert :message="errorMsg" @dismiss="errorMsg = ''" />
 
-      <div class="grid gap-3.5 sm:grid-cols-2">
-        <div class="space-y-1.5">
-          <label class="block text-xs font-semibold text-dc-body">Nama Mata Kuliah &amp; Kelas *</label>
-          <input v-model.trim="form.name" type="text" required class="dc-input" />
-        </div>
-        <div class="space-y-1.5">
-          <label class="block text-xs font-semibold text-dc-body">Dosen Pengampu *</label>
-          <input v-model.trim="form.lecturer_name" type="text" required class="dc-input" />
+      <div class="space-y-1.5">
+        <label class="block text-xs font-semibold text-dc-body">Jenis Kelas</label>
+        <div class="dc-tab-track w-full grid grid-cols-2">
+          <button
+            type="button"
+            :class="['dc-tab-item text-center', form.class_type === 'kuliah' ? 'dc-tab-item-active' : '']"
+            @click="form.class_type = 'kuliah'"
+          >
+            Mata Kuliah
+          </button>
+          <button
+            type="button"
+            :class="['dc-tab-item text-center', form.class_type === 'praktikum' ? 'dc-tab-item-active' : '']"
+            @click="form.class_type = 'praktikum'"
+          >
+            Praktikum
+          </button>
         </div>
       </div>
 
-      <div class="grid gap-3.5 sm:grid-cols-3">
-        <div class="space-y-1.5">
-          <label class="block text-xs font-semibold text-dc-body">Ruangan / Tautan Default</label>
-          <input v-model.trim="form.default_location" type="text" class="dc-input" />
+      <template v-if="form.class_type === 'kuliah'">
+        <div class="grid gap-3.5 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-dc-body">Nama Mata Kuliah &amp; Kelas *</label>
+            <input v-model.trim="form.name" type="text" required class="dc-input" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-dc-body">Dosen Pengampu *</label>
+            <input v-model.trim="form.lecturer_name" type="text" required class="dc-input" />
+          </div>
         </div>
+
+        <div class="grid gap-3.5 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-dc-body">Ruangan Kuliah</label>
+            <input v-model.trim="form.default_location" type="text" placeholder="Lab Internet G2 / Ruang E422" class="dc-input" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-dc-body">Link Virtual Class (Moodle)</label>
+            <input v-model.trim="form.virtual_class_url" type="url" placeholder="https://vclass.kampus.ac.id/..." class="dc-input font-mono text-xs" />
+          </div>
+        </div>
+      </template>
+
+      <template v-else>
+        <div class="grid gap-3.5 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-dc-body">Nama Kelas Praktikum *</label>
+            <input v-model.trim="form.name" type="text" required class="dc-input" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-dc-body">Pelaksanaan Praktikum</label>
+            <div class="dc-tab-track w-full grid grid-cols-2">
+              <button
+                type="button"
+                :class="['dc-tab-item text-center', form.initial_mode === 'offline' ? 'dc-tab-item-active' : '']"
+                @click="form.initial_mode = 'offline'"
+              >
+                Offline
+              </button>
+              <button
+                type="button"
+                :class="['dc-tab-item text-center', form.initial_mode === 'online' ? 'dc-tab-item-active' : '']"
+                @click="form.initial_mode = 'online'"
+              >
+                Online
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="form.initial_mode === 'offline'" class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Ruangan Praktikum</label>
+          <input v-model.trim="form.default_location" type="text" placeholder="Lab Terpadu Lt. 3" class="dc-input" />
+        </div>
+        <div v-else class="space-y-1.5">
+          <label class="block text-xs font-semibold text-dc-body">Link Praktikum Online</label>
+          <input v-model.trim="form.virtual_class_url" type="url" placeholder="https://vclass.kampus.ac.id/..." class="dc-input font-mono text-xs" />
+        </div>
+      </template>
+
+      <div class="grid gap-3.5 sm:grid-cols-2">
         <div class="space-y-1.5">
           <label class="block text-xs font-semibold text-dc-body">Semester</label>
           <input v-model.trim="form.semester" type="text" class="dc-input" />
@@ -70,7 +136,7 @@
 <script setup lang="ts">
 import { Loader2, RefreshCw, Trash2 } from 'lucide-vue-next'
 import { extractApiError } from '~/composables/useApi'
-import type { Classroom } from '~/types/academate'
+import type { Classroom, ClassroomType } from '~/types/academate'
 
 const props = defineProps<{
   modelValue: boolean
@@ -94,8 +160,11 @@ const toast = useToast()
 
 const form = reactive({
   name: '',
+  class_type: 'kuliah' as ClassroomType,
   lecturer_name: '',
   default_location: '',
+  virtual_class_url: '',
+  initial_mode: 'offline' as 'offline' | 'online',
   semester: '',
   schedule_summary: '',
   description: '',
@@ -112,8 +181,11 @@ watch(
     if (val && props.classroom) {
       errorMsg.value = ''
       form.name = props.classroom.name
-      form.lecturer_name = props.classroom.lecturer_name
+      form.class_type = props.classroom.class_type === 'praktikum' ? 'praktikum' : 'kuliah'
+      form.lecturer_name = props.classroom.lecturer_name || ''
       form.default_location = props.classroom.default_location || ''
+      form.virtual_class_url = props.classroom.virtual_class_url || ''
+      form.initial_mode = props.classroom.initial_mode === 'online' ? 'online' : 'offline'
       form.semester = props.classroom.semester || ''
       form.schedule_summary = props.classroom.schedule_summary || ''
       form.description = props.classroom.description || ''
@@ -125,9 +197,20 @@ async function submit() {
   saving.value = true
   errorMsg.value = ''
   try {
+    const isPraktikum = form.class_type === 'praktikum'
     const res = await apiFetch<{ data: Classroom }>(`/classrooms/${props.classroom.id}`, {
       method: 'PUT',
-      body: form,
+      body: {
+        name: form.name,
+        class_type: form.class_type,
+        lecturer_name: isPraktikum ? null : form.lecturer_name,
+        default_location: isPraktikum && form.initial_mode === 'online' ? null : (form.default_location || null),
+        virtual_class_url: isPraktikum && form.initial_mode === 'offline' ? null : (form.virtual_class_url || null),
+        initial_mode: isPraktikum ? form.initial_mode : props.classroom.initial_mode,
+        semester: form.semester,
+        schedule_summary: form.schedule_summary || null,
+        description: form.description || null,
+      },
     })
     toast.success('Informasi kelas berhasil diperbarui.')
     emit('updated', res.data)

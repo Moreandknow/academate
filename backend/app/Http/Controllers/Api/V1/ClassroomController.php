@@ -50,8 +50,10 @@ class ClassroomController extends Controller
         $classrooms = $query->get()->map(fn (Classroom $classroom) => [
             'id' => $classroom->id,
             'name' => $classroom->name,
+            'class_type' => $classroom->class_type ?: 'kuliah',
             'lecturer_name' => $classroom->lecturer_name,
             'default_location' => $classroom->default_location,
+            'virtual_class_url' => $classroom->virtual_class_url,
             'semester' => $classroom->semester,
             'schedule_summary' => $classroom->schedule_summary,
             'schedule_day_of_week' => $classroom->schedule_day_of_week,
@@ -114,6 +116,7 @@ class ClassroomController extends Controller
             'data' => [
                 'id' => $classroom->id,
                 'name' => $classroom->name,
+                'class_type' => $classroom->class_type ?: 'kuliah',
                 'lecturer_name' => $classroom->lecturer_name,
                 'semester' => $classroom->semester,
                 'class_code' => $classroom->class_code,
@@ -126,11 +129,14 @@ class ClassroomController extends Controller
     public function store(Request $request): JsonResponse
     {
         $generateSchedule = $request->boolean('generate_schedule');
+        $classType = $request->input('class_type', 'kuliah');
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'lecturer_name' => ['required', 'string', 'max:255'],
+            'class_type' => ['nullable', Rule::in(['kuliah', 'praktikum'])],
+            'lecturer_name' => [Rule::requiredIf($classType !== 'praktikum'), 'nullable', 'string', 'max:255'],
             'default_location' => ['nullable', 'string', 'max:255'],
+            'virtual_class_url' => ['nullable', 'url', 'max:500'],
             'semester' => ['nullable', 'string', 'max:100'],
             'schedule_summary' => ['nullable', 'string', 'max:150'],
             'description' => ['nullable', 'string'],
@@ -148,6 +154,16 @@ class ClassroomController extends Controller
             'slot_config_minutes' => ['nullable', 'integer', 'between:15,180'],
             'remind_before_minutes' => ['nullable', 'integer', 'between:0,1440'],
         ]);
+
+        $resolvedClassType = $validated['class_type'] ?? 'kuliah';
+        if ($resolvedClassType === 'praktikum') {
+            $praktikumMode = $validated['initial_mode'] ?? 'offline';
+            if (! in_array($praktikumMode, ['offline', 'online'], true)) {
+                return response()->json([
+                    'message' => 'Kelas praktikum hanya mendukung mode Offline atau Online.',
+                ], 422);
+            }
+        }
 
         if (
             ! empty($validated['schedule_start_clock'])
@@ -180,18 +196,40 @@ class ClassroomController extends Controller
             );
         }
 
+        if ($resolvedClassType === 'praktikum') {
+            $effectiveMode = $validated['initial_mode'] ?? 'offline';
+            $effectiveModeWeeks = null;
+            $effectiveLecturer = null;
+            $effectiveLocation = $effectiveMode === 'offline' ? ($validated['default_location'] ?? null) : null;
+            $effectiveVirtualUrl = $effectiveMode === 'online' ? ($validated['virtual_class_url'] ?? null) : null;
+        } else {
+            $effectiveMode = $generateSchedule ? ($validated['initial_mode'] ?? 'tbd') : ($validated['initial_mode'] ?? null);
+            $effectiveModeWeeks = $validated['initial_mode_weeks'] ?? null;
+            $effectiveLecturer = $validated['lecturer_name'] ?? null;
+            $effectiveLocation = $validated['default_location'] ?? null;
+            $effectiveVirtualUrl = $validated['virtual_class_url'] ?? null;
+        }
+
         [$classroom, $generatedCount] = DB::transaction(function () use (
             $validated,
             $user,
             $code,
             $generateSchedule,
             $dayOfWeek,
-            $summaryText
+            $summaryText,
+            $resolvedClassType,
+            $effectiveLecturer,
+            $effectiveLocation,
+            $effectiveVirtualUrl,
+            $effectiveMode,
+            $effectiveModeWeeks
         ) {
             $classroom = Classroom::create([
                 'name' => $validated['name'],
-                'lecturer_name' => $validated['lecturer_name'],
-                'default_location' => $validated['default_location'] ?? null,
+                'class_type' => $resolvedClassType,
+                'lecturer_name' => $effectiveLecturer,
+                'default_location' => $effectiveLocation,
+                'virtual_class_url' => $effectiveVirtualUrl,
                 'semester' => $validated['semester'] ?? 'Ganjil 2026/2027',
                 'schedule_summary' => $summaryText,
                 'schedule_day_of_week' => $dayOfWeek,
@@ -200,8 +238,8 @@ class ClassroomController extends Controller
                 'schedule_time_slot' => $validated['schedule_time_slot'] ?? null,
                 'semester_start_date' => $validated['semester_start_date'] ?? null,
                 'total_meetings' => $generateSchedule ? ($validated['total_meetings'] ?? 14) : ($validated['total_meetings'] ?? null),
-                'initial_mode' => $generateSchedule ? ($validated['initial_mode'] ?? 'tbd') : ($validated['initial_mode'] ?? null),
-                'initial_mode_weeks' => $validated['initial_mode_weeks'] ?? null,
+                'initial_mode' => $effectiveMode,
+                'initial_mode_weeks' => $effectiveModeWeeks,
                 'slot_config_start' => $validated['slot_config_start'] ?? '07:30',
                 'slot_config_minutes' => $validated['slot_config_minutes'] ?? 60,
                 'description' => $validated['description'] ?? null,
@@ -349,7 +387,7 @@ class ClassroomController extends Controller
         $mode = $request->query('mode');
 
         $query = $classroom->schedules()
-            ->with(['classroom:id,name,class_code,default_location,owner_id', 'creator:id,name,nim', 'attachments'])
+            ->with(['classroom:id,name,class_code,class_type,default_location,virtual_class_url,owner_id', 'creator:id,name,nim', 'attachments'])
             ->orderBy('start_time');
 
         if ($scope === 'upcoming') {
@@ -372,12 +410,18 @@ class ClassroomController extends Controller
             'counts' => $this->recurringSchedules->modeCountsForClassroom($classroom),
             'my_role' => $user->classRole($classroom),
             'default_location' => $classroom->default_location,
+            'virtual_class_url' => $classroom->virtual_class_url,
+            'class_type' => $classroom->class_type ?: 'kuliah',
         ]);
     }
 
     public function generateSchedules(Request $request, Classroom $classroom): JsonResponse
     {
         Gate::authorize('update', $classroom);
+
+        $allowedModes = $classroom->class_type === 'praktikum'
+            ? ['offline', 'online']
+            : ['offline', 'online', 'tbd'];
 
         $validated = $request->validate([
             'schedule_day_of_week' => ['nullable', 'integer', 'between:1,7'],
@@ -386,7 +430,7 @@ class ClassroomController extends Controller
             'schedule_time_slot' => ['nullable', 'string', 'max:30'],
             'semester_start_date' => ['required', 'date'],
             'total_meetings' => ['required', 'integer', 'between:1,32'],
-            'initial_mode' => ['required', Rule::in(['offline', 'online', 'tbd'])],
+            'initial_mode' => ['required', Rule::in($allowedModes)],
             'initial_mode_weeks' => ['nullable', 'integer', 'between:0,32'],
             'slot_config_start' => ['nullable', 'date_format:H:i'],
             'slot_config_minutes' => ['nullable', 'integer', 'between:15,180'],
@@ -417,7 +461,9 @@ class ClassroomController extends Controller
                 'semester_start_date' => $validated['semester_start_date'],
                 'total_meetings' => (int) $validated['total_meetings'],
                 'initial_mode' => $validated['initial_mode'],
-                'initial_mode_weeks' => $validated['initial_mode_weeks'] ?? null,
+                'initial_mode_weeks' => $classroom->class_type === 'praktikum'
+                    ? null
+                    : ($validated['initial_mode_weeks'] ?? null),
                 'slot_config_start' => $validated['slot_config_start'] ?? ($classroom->slot_config_start ?: '07:30'),
                 'slot_config_minutes' => $validated['slot_config_minutes'] ?? ($classroom->slot_config_minutes ?: 60),
                 'schedule_summary' => $this->recurringSchedules->formatScheduleSummary(
@@ -451,16 +497,36 @@ class ClassroomController extends Controller
     {
         Gate::authorize('update', $classroom);
 
+        $nextClassType = $request->input('class_type', $classroom->class_type ?: 'kuliah');
+
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'lecturer_name' => ['sometimes', 'required', 'string', 'max:255'],
+            'class_type' => ['sometimes', Rule::in(['kuliah', 'praktikum'])],
+            'lecturer_name' => [
+                Rule::requiredIf($nextClassType !== 'praktikum' && ($request->exists('lecturer_name') || $classroom->class_type === 'praktikum')),
+                'nullable',
+                'string',
+                'max:255',
+            ],
             'default_location' => ['nullable', 'string', 'max:255'],
+            'virtual_class_url' => ['nullable', 'url', 'max:500'],
+            'initial_mode' => ['sometimes', 'nullable', Rule::in(['offline', 'online', 'tbd'])],
             'semester' => ['sometimes', 'required', 'string', 'max:100'],
             'schedule_summary' => ['nullable', 'string', 'max:150'],
             'description' => ['nullable', 'string'],
             'is_archived' => ['sometimes', 'boolean'],
             'class_code' => ['sometimes', 'required', 'string', 'max:15', Rule::unique('classes', 'class_code')->ignore($classroom->id)],
         ]);
+
+        if ($nextClassType === 'praktikum') {
+            $validated['lecturer_name'] = null;
+            $effectiveMode = $validated['initial_mode'] ?? $classroom->initial_mode;
+            if ($effectiveMode === 'offline') {
+                $validated['virtual_class_url'] = null;
+            } elseif ($effectiveMode === 'online') {
+                $validated['default_location'] = null;
+            }
+        }
 
         if (isset($validated['class_code'])) {
             $validated['class_code'] = strtoupper(trim($validated['class_code']));

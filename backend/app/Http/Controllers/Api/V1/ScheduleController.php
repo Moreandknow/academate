@@ -112,7 +112,11 @@ class ScheduleController extends Controller
         }
         $remindMins = $validated['remind_before_minutes'] ?? 30;
         $deliveryMode = $validated['delivery_mode'] ?? 'tbd';
-        $resolvedLocation = $validated['location'] ?? ($deliveryMode === 'offline' ? $classroom->default_location : null);
+        $resolvedLocation = $validated['location'] ?? match ($deliveryMode) {
+            'offline' => $classroom->default_location,
+            'online' => $classroom->virtual_class_url,
+            default => null,
+        };
 
         $schedule = DB::transaction(function () use ($request, $validated, $classroom, $user, $category, $resolvedTitle, $remindMins, $deliveryMode, $resolvedLocation) {
             $schedule = Schedule::create([
@@ -165,7 +169,7 @@ class ScheduleController extends Controller
 
         return response()->json([
             'message' => 'Jadwal berhasil ditambahkan.',
-            'data' => $schedule->load(['classroom:id,name,class_code,default_location,owner_id', 'attachments']),
+            'data' => $schedule->load(['classroom:id,name,class_code,class_type,default_location,virtual_class_url,owner_id', 'attachments']),
         ], 201);
     }
 
@@ -173,7 +177,7 @@ class ScheduleController extends Controller
     {
         Gate::authorize('view', $schedule);
 
-        $schedule->load(['classroom:id,name,class_code,default_location,owner_id', 'creator:id,name,nim', 'attachments']);
+        $schedule->load(['classroom:id,name,class_code,class_type,default_location,virtual_class_url,owner_id', 'creator:id,name,nim', 'attachments']);
         $schedule->setAttribute('can_edit', $request->user()->can('update', $schedule));
 
         return response()->json([
@@ -226,7 +230,8 @@ class ScheduleController extends Controller
         }
 
         $schedule->update($validated);
-        $fresh = $schedule->fresh()->load(['classroom:id,name,class_code,default_location,owner_id', 'creator:id,name,nim', 'attachments']);
+        $fresh = $schedule->fresh();
+        $fresh->load(['classroom:id,name,class_code,class_type,default_location,virtual_class_url,owner_id', 'creator:id,name,nim', 'attachments']);
         $fresh->setAttribute('can_edit', $user->can('update', $fresh));
 
         return response()->json([
@@ -244,9 +249,10 @@ class ScheduleController extends Controller
             'location' => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
 
-        $schedule->load('classroom:id,name,class_code,default_location,owner_id');
+        $schedule->load('classroom:id,name,class_code,class_type,default_location,virtual_class_url,owner_id');
         $nextMode = $validated['delivery_mode'];
         $defaultLoc = $schedule->classroom?->default_location;
+        $virtualUrl = $schedule->classroom?->virtual_class_url;
         $currentLoc = $schedule->location;
 
         if ($request->has('location')) {
@@ -255,8 +261,12 @@ class ScheduleController extends Controller
             $nextLocation = (blank($currentLoc) || str_starts_with(strtolower((string) $currentLoc), 'http'))
                 ? $defaultLoc
                 : $currentLoc;
+        } elseif ($nextMode === 'online') {
+            $nextLocation = (blank($currentLoc) || ($defaultLoc && $currentLoc === $defaultLoc))
+                ? $virtualUrl
+                : $currentLoc;
         } else {
-            $nextLocation = ($currentLoc && $defaultLoc && $currentLoc === $defaultLoc)
+            $nextLocation = (($defaultLoc && $currentLoc === $defaultLoc) || ($virtualUrl && $currentLoc === $virtualUrl))
                 ? null
                 : $currentLoc;
         }
@@ -266,7 +276,7 @@ class ScheduleController extends Controller
             'location' => $nextLocation,
         ]);
 
-        $fresh = $schedule->fresh()->load(['classroom:id,name,class_code,default_location,owner_id', 'creator:id,name,nim', 'attachments']);
+        $fresh = $schedule->fresh()->load(['classroom:id,name,class_code,class_type,default_location,virtual_class_url,owner_id', 'creator:id,name,nim', 'attachments']);
         $fresh->setAttribute('can_edit', $request->user()->can('update', $fresh));
 
         return response()->json([
@@ -311,7 +321,7 @@ class ScheduleController extends Controller
             $schedules = Schedule::whereIn('class_id', $classIds)
                 ->whereBetween('start_time', [$start, $end])
                 ->when($scheduleCategory, fn ($q) => $q->where('category', $scheduleCategory))
-                ->with(['classroom:id,name,class_code,default_location,owner_id', 'attachments'])
+                ->with(['classroom:id,name,class_code,class_type,default_location,virtual_class_url,owner_id', 'attachments'])
                 ->get()
                 ->map(function (Schedule $s) use ($userId, $ownerClassIds) {
                     $isOwner = in_array($s->class_id, $ownerClassIds, true);

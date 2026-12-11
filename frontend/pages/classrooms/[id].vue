@@ -18,10 +18,28 @@
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div class="space-y-1">
             <h1 class="text-2xl font-bold text-white">{{ classroom.name }}</h1>
-            <p class="text-xs text-dc-fgMuted">
-              {{ classroom.lecturer_name }}
-              <template v-if="classroom.default_location"> · {{ classroom.default_location }}</template>
-              <template v-if="classroom.schedule_summary"> · {{ classroom.schedule_summary }}</template>
+            <p class="text-xs text-dc-fgMuted flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span v-if="classroom.class_type === 'praktikum'" class="text-dc-cyan font-semibold">Praktikum</span>
+              <span v-if="classroom.lecturer_name">{{ classroom.lecturer_name }}</span>
+              <span v-if="classroom.default_location">
+                <template v-if="classroom.class_type === 'praktikum' || classroom.lecturer_name">· </template>
+                {{ classroom.default_location }}
+              </span>
+              <span v-if="classroom.schedule_summary">
+                <template v-if="classroom.class_type === 'praktikum' || classroom.lecturer_name || classroom.default_location">· </template>
+                {{ classroom.schedule_summary }}
+              </span>
+              <a
+                v-if="classroom.virtual_class_url"
+                :href="classroom.virtual_class_url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 text-dc-cyan font-semibold hover:underline"
+              >
+                <span v-if="classroom.class_type === 'praktikum' || classroom.lecturer_name || classroom.default_location || classroom.schedule_summary">·</span>
+                <ExternalLink class="h-3 w-3" />
+                <span>{{ classroom.class_type === 'praktikum' ? 'Link Praktikum Online' : 'Virtual Class (Moodle)' }}</span>
+              </a>
             </p>
           </div>
 
@@ -241,6 +259,17 @@
             <Copy class="h-3.5 w-3.5" />
             Salin Kode {{ classroom.class_code }}
           </button>
+
+          <a
+            v-if="classroom.virtual_class_url"
+            :href="classroom.virtual_class_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-dc-cyan/45 bg-dc-cyan/10 px-4 py-2.5 text-xs font-semibold text-dc-cyan hover:bg-dc-cyan/20 transition"
+          >
+            <ExternalLink class="h-3.5 w-3.5" />
+            <span>{{ classroom.class_type === 'praktikum' ? 'Buka Praktikum Online' : 'Buka Virtual Class (Moodle)' }}</span>
+          </a>
 
           <div class="space-y-2.5 pt-2 border-t border-dc-border">
             <h4 class="text-xs font-bold text-white">Ringkasan Materi</h4>
@@ -777,7 +806,10 @@
         size="lg"
       >
         <form class="space-y-4" @submit.prevent="submitGenerateSchedules">
-          <ClassroomsBaseScheduleFields v-model="baseScheduleForm" />
+          <ClassroomsBaseScheduleFields
+            v-model="baseScheduleForm"
+            :class-type="classroom.class_type || 'kuliah'"
+          />
 
           <label class="flex items-center gap-2.5 rounded-xl bg-dc-surface2/60 border border-dc-border px-3.5 py-2.5 text-xs text-dc-body cursor-pointer select-none">
             <input v-model="replaceFutureRecurring" type="checkbox" class="h-4 w-4 accent-dc-primary rounded" />
@@ -880,7 +912,7 @@ const baseScheduleForm = ref<BaseScheduleFormModel>({
   semester_start_date: getTodayKey(),
   total_meetings: 14,
   pattern: 'hybrid_offline',
-  initial_mode_weeks: 6,
+  initial_mode_weeks: 5,
   remind_before_minutes: 30,
   slot_config_start: slotConfig.value.startClock,
   slot_config_minutes: slotConfig.value.slotMinutes,
@@ -1089,10 +1121,15 @@ function openGenerateModal() {
   const c = classroom.value
   const todayKey = getTodayKey()
   const range = slotToClockRange(1, 2, slotConfig.value)
-  let pattern: BaseScheduleFormModel['pattern'] = 'hybrid_offline'
-  if (c?.initial_mode === 'offline' && !c.initial_mode_weeks) pattern = 'all_offline'
-  else if (c?.initial_mode === 'online') pattern = 'all_online'
-  else if (c?.initial_mode === 'tbd') pattern = 'all_tbd'
+  const isPraktikum = c?.class_type === 'praktikum'
+  let pattern: BaseScheduleFormModel['pattern'] = isPraktikum ? 'all_offline' : 'hybrid_offline'
+  if (isPraktikum) {
+    pattern = c?.initial_mode === 'online' ? 'all_online' : 'all_offline'
+  } else {
+    if (c?.initial_mode === 'offline' && !c.initial_mode_weeks) pattern = 'all_offline'
+    else if (c?.initial_mode === 'online') pattern = 'all_online'
+    else if (c?.initial_mode === 'tbd') pattern = 'all_tbd'
+  }
 
   baseScheduleForm.value = {
     schedule_day_of_week: c?.schedule_day_of_week || 1,
@@ -1102,7 +1139,7 @@ function openGenerateModal() {
     semester_start_date: c?.semester_start_date || todayKey,
     total_meetings: c?.total_meetings || 14,
     pattern,
-    initial_mode_weeks: c?.initial_mode_weeks || 6,
+    initial_mode_weeks: 5,
     remind_before_minutes: 30,
     slot_config_start: c?.slot_config_start || slotConfig.value.startClock,
     slot_config_minutes: c?.slot_config_minutes || slotConfig.value.slotMinutes,
@@ -1119,7 +1156,7 @@ async function submitGenerateSchedules() {
     let initialModeWeeks: number | null = null
     if (b.pattern === 'hybrid_offline') {
       initialMode = 'offline'
-      initialModeWeeks = b.initial_mode_weeks
+      initialModeWeeks = 5
     } else if (b.pattern === 'all_offline') {
       initialMode = 'offline'
     } else if (b.pattern === 'all_online') {
