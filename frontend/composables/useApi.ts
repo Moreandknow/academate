@@ -289,6 +289,15 @@ export function useApi() {
         if (import.meta.client && window.location.pathname !== '/login') {
           await navigateTo('/login')
         }
+      } else if (
+        parsed.status === 403 &&
+        !skipAuthRedirect &&
+        typeof (err as { data?: { code?: unknown } })?.data?.code === 'string' &&
+        (err as { data?: { code?: string } }).data?.code === 'PROFILE_INCOMPLETE'
+      ) {
+        if (import.meta.client && window.location.pathname !== '/complete-profile') {
+          await navigateTo('/complete-profile')
+        }
       }
       throw err
     }

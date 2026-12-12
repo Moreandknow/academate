@@ -16,6 +16,19 @@
 
       <CommonErrorAlert :title="generalErrorTitle" :message="generalError" @dismiss="generalError = ''" />
 
+      <div class="space-y-3">
+        <AuthGoogleAuthButton source="register" label="Daftar dengan Google" />
+        <p class="text-center text-[11px] text-dc-fgMuted">
+          Cukup 1 klik untuk membuat akun, lalu lengkapi NIM &amp; program studi Anda.
+        </p>
+      </div>
+
+      <div class="relative flex items-center">
+        <div class="flex-grow border-t border-dc-border" />
+        <span class="mx-3 shrink-0 text-[11px] font-medium text-dc-fgMuted">atau daftar dengan email</span>
+        <div class="flex-grow border-t border-dc-border" />
+      </div>
+
       <form class="space-y-4" @submit.prevent="submit">
         <div class="grid gap-3.5 sm:grid-cols-2">
           <div class="space-y-1.5">
@@ -150,6 +163,7 @@
 <script setup lang="ts">
 import { Eye, EyeOff, Loader2 } from 'lucide-vue-next'
 import { extractApiError } from '~/composables/useApi'
+import { useGoogleOAuthQueryError } from '~/composables/useGoogleOAuth'
 
 definePageMeta({
   layout: 'auth',
@@ -180,6 +194,11 @@ const showPass2 = ref(false)
 const generalError = ref('')
 const generalErrorTitle = ref('Registrasi Gagal')
 const fieldErrors = ref<Record<string, string>>({})
+
+useGoogleOAuthQueryError((message) => {
+  generalErrorTitle.value = 'Daftar dengan Google Gagal'
+  generalError.value = message
+})
 
 async function submit() {
   generalError.value = ''

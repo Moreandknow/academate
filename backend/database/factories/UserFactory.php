@@ -45,4 +45,18 @@ class UserFactory extends Factory
             'email_verified_at' => null,
         ]);
     }
+
+    /**
+     * Indicate that the model registered via Google without academic profile or password yet.
+     */
+    public function googleIncomplete(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'nim' => null,
+            'study_program' => null,
+            'password' => null,
+            'google_id' => 'google-'.fake()->unique()->numerify('##########'),
+            'password_changed_at' => null,
+        ]);
+    }
 }

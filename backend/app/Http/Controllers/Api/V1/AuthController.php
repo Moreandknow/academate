@@ -6,17 +6,25 @@ use App\Http\Controllers\Controller;
 use App\Models\AuthLog;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Laravel\Socialite\Facades\Socialite;
+use Throwable;
 
 class AuthController extends Controller
 {
     public function register(Request $request): JsonResponse
     {
+        $request->merge([
+            'email' => is_string($request->input('email')) ? strtolower(trim($request->input('email'))) : $request->input('email'),
+        ]);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'nim' => ['required', 'string', 'max:30', 'unique:users,nim'],
@@ -44,7 +52,7 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Registrasi berhasil.',
             'data' => [
-                'user' => $user->fresh(),
+                'user' => $user->fresh()->withAuthAttributes(),
                 'token' => $token,
                 'token_type' => 'Bearer',
             ],
@@ -60,10 +68,27 @@ class AuthController extends Controller
             'device_name' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $user = User::where('email', $validated['email'])->first();
+        $email = strtolower(trim($validated['email']));
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
 
-        if (! $user || ! Hash::check($validated['password'], $user->password)) {
-            $this->recordAuthLog($request, 'failed_login', $validated['email'], $user?->id);
+        if (! $user) {
+            $this->recordAuthLog($request, 'failed_login', $email, null);
+
+            throw ValidationException::withMessages([
+                'email' => ['Email atau kata sandi tidak valid.'],
+            ]);
+        }
+
+        if (! $user->password) {
+            $this->recordAuthLog($request, 'failed_login', $email, $user->id);
+
+            throw ValidationException::withMessages([
+                'email' => ['Akun ini terdaftar melalui Google dan belum memiliki kata sandi. Silakan masuk menggunakan Google atau atur kata sandi di Pengaturan.'],
+            ]);
+        }
+
+        if (! Hash::check($validated['password'], $user->password)) {
+            $this->recordAuthLog($request, 'failed_login', $email, $user->id);
 
             throw ValidationException::withMessages([
                 'email' => ['Email atau kata sandi tidak valid.'],
@@ -82,11 +107,219 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Login berhasil.',
             'data' => [
-                'user' => $user->load('telegramConnection'),
+                'user' => $user->load('telegramConnection')->withAuthAttributes(),
                 'token' => $token,
                 'token_type' => 'Bearer',
                 'expires_at' => $expiresAt->toISOString(),
             ],
+        ]);
+    }
+
+    public function googleRedirect(Request $request): RedirectResponse
+    {
+        $source = $request->query('source') === 'register' ? 'register' : 'login';
+        $remember = $request->boolean('remember', true);
+
+        if (blank(config('services.google.client_id')) || blank(config('services.google.client_secret'))) {
+            return redirect()->away($this->frontendRedirectUrl($source, [
+                'google_error' => 'not_configured',
+            ]));
+        }
+
+        $state = Str::random(40);
+        Cache::put("google_oauth_state:{$state}", [
+            'source' => $source,
+            'remember' => $remember,
+        ], now()->addMinutes(10));
+
+        $targetUrl = Socialite::driver('google')
+            ->stateless()
+            ->with([
+                'state' => $state,
+                'prompt' => 'select_account',
+            ])
+            ->redirect()
+            ->getTargetUrl();
+
+        return redirect()->away($targetUrl);
+    }
+
+    public function googleCallback(Request $request): RedirectResponse
+    {
+        $state = (string) $request->query('state', '');
+        $stateData = $state !== '' ? Cache::pull("google_oauth_state:{$state}") : null;
+        $source = is_array($stateData) && ($stateData['source'] ?? '') === 'register' ? 'register' : 'login';
+
+        if ($request->filled('error')) {
+            return redirect()->away($this->frontendRedirectUrl($source, [
+                'google_error' => 'cancelled',
+            ]));
+        }
+
+        if (! is_array($stateData)) {
+            return redirect()->away($this->frontendRedirectUrl($source, [
+                'google_error' => 'invalid_state',
+            ]));
+        }
+
+        try {
+            $googleUser = Socialite::driver('google')->stateless()->user();
+        } catch (Throwable) {
+            return redirect()->away($this->frontendRedirectUrl($source, [
+                'google_error' => 'oauth_failed',
+            ]));
+        }
+
+        $googleId = trim((string) $googleUser->getId());
+        $email = strtolower(trim((string) $googleUser->getEmail()));
+        $name = Str::limit(trim((string) ($googleUser->getName() ?: $googleUser->getNickname() ?: 'Pengguna Google')), 255, '');
+        $avatar = $googleUser->getAvatar();
+        $avatarUrl = is_string($avatar) && trim($avatar) !== '' ? Str::limit(trim($avatar), 500, '') : null;
+
+        $raw = property_exists($googleUser, 'user') && is_array($googleUser->user) ? $googleUser->user : [];
+        $emailVerified = array_key_exists('email_verified', $raw)
+            ? filter_var($raw['email_verified'], FILTER_VALIDATE_BOOLEAN)
+            : true;
+
+        if ($googleId === '' || $email === '') {
+            return redirect()->away($this->frontendRedirectUrl($source, [
+                'google_error' => 'oauth_failed',
+            ]));
+        }
+
+        if (! $emailVerified) {
+            return redirect()->away($this->frontendRedirectUrl($source, [
+                'google_error' => 'email_unverified',
+            ]));
+        }
+
+        $result = DB::transaction(function () use ($googleId, $email, $name, $avatarUrl) {
+            $user = User::where('google_id', $googleId)->first();
+            $isNewUser = false;
+
+            if (! $user) {
+                $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+                if ($user && $user->google_id && $user->google_id !== $googleId) {
+                    return null;
+                }
+            }
+
+            if ($user) {
+                $updates = [];
+                if (! $user->google_id) {
+                    $updates['google_id'] = $googleId;
+                }
+                if (! $user->email_verified_at) {
+                    $updates['email_verified_at'] = now();
+                }
+                if (! $user->avatar_url && $avatarUrl) {
+                    $updates['avatar_url'] = $avatarUrl;
+                }
+                if ($updates !== []) {
+                    $user->forceFill($updates)->save();
+                }
+            } else {
+                $isNewUser = true;
+                $user = new User([
+                    'name' => $name,
+                    'email' => $email,
+                    'nim' => null,
+                    'study_program' => null,
+                    'password' => null,
+                    'timezone' => 'Asia/Jakarta',
+                    'avatar_url' => $avatarUrl,
+                    'password_changed_at' => null,
+                ]);
+                $user->forceFill([
+                    'google_id' => $googleId,
+                    'email_verified_at' => now(),
+                ])->save();
+            }
+
+            return [
+                'user' => $user,
+                'is_new_user' => $isNewUser,
+            ];
+        });
+
+        if (! $result) {
+            return redirect()->away($this->frontendRedirectUrl($source, [
+                'google_error' => 'oauth_failed',
+            ]));
+        }
+
+        $exchangeCode = Str::random(64);
+        Cache::put("google_oauth_exchange:{$exchangeCode}", [
+            'user_id' => $result['user']->id,
+            'remember' => (bool) ($stateData['remember'] ?? true),
+            'is_new_user' => $result['is_new_user'],
+        ], now()->addMinutes(3));
+
+        return redirect()->away($this->frontendRedirectUrl('auth/google/callback', [
+            'code' => $exchangeCode,
+        ]));
+    }
+
+    public function googleExchange(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string'],
+            'device_name' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $payload = Cache::pull("google_oauth_exchange:{$validated['code']}");
+        if (! is_array($payload) || empty($payload['user_id'])) {
+            throw ValidationException::withMessages([
+                'code' => ['Sesi otorisasi Google tidak valid atau sudah kedaluwarsa. Silakan coba masuk lagi.'],
+            ]);
+        }
+
+        $user = User::find($payload['user_id']);
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'code' => ['Akun Google tidak ditemukan. Silakan coba masuk lagi.'],
+            ]);
+        }
+
+        $remember = (bool) ($payload['remember'] ?? true);
+        $expiresAt = $remember ? now()->addDays(30) : now()->addDays(7);
+        $token = $user->createToken(
+            $validated['device_name'] ?? 'desktop-web',
+            ['*'],
+            $expiresAt
+        )->plainTextToken;
+
+        $this->recordAuthLog($request, 'login', $user->email, $user->id);
+
+        return response()->json([
+            'message' => 'Login dengan Google berhasil.',
+            'data' => [
+                'user' => $user->load('telegramConnection')->withAuthAttributes(),
+                'token' => $token,
+                'token_type' => 'Bearer',
+                'expires_at' => $expiresAt->toISOString(),
+                'remember' => $remember,
+                'is_new_user' => (bool) ($payload['is_new_user'] ?? false),
+            ],
+        ]);
+    }
+
+    public function completeProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'nim' => ['required', 'string', 'max:30', Rule::unique('users', 'nim')->ignore($user->id)],
+            'study_program' => ['required', 'string', 'max:100'],
+            'timezone' => ['required', 'string', Rule::in(['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'])],
+        ]);
+
+        $user->update($validated);
+
+        return response()->json([
+            'message' => 'Profil mahasiswa berhasil dilengkapi.',
+            'data' => $user->fresh()->load('telegramConnection')->withAuthAttributes(),
         ]);
     }
 
@@ -105,7 +338,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return response()->json([
-            'data' => $request->user()->load('telegramConnection'),
+            'data' => $request->user()->load('telegramConnection')->withAuthAttributes(),
         ]);
     }
 
@@ -180,6 +413,22 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Kata sandi berhasil diperbarui. Silakan masuk kembali.',
         ]);
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     */
+    private function frontendRedirectUrl(string $path, array $query = []): string
+    {
+        $baseUrl = rtrim((string) config('app.frontend_url', 'http://localhost:3000'), '/');
+        $cleanPath = ltrim($path, '/');
+        $url = "{$baseUrl}/{$cleanPath}";
+
+        if ($query !== []) {
+            $url .= '?'.http_build_query($query);
+        }
+
+        return $url;
     }
 
     private function recordAuthLog(Request $request, string $event, string $email, ?int $userId): void

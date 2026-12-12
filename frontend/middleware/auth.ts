@@ -1,4 +1,4 @@
-export default defineNuxtRouteMiddleware(async () => {
+export default defineNuxtRouteMiddleware(async (to) => {
   const auth = useAuthStore()
   auth.hydrateFromStorage()
 
@@ -11,5 +11,9 @@ export default defineNuxtRouteMiddleware(async () => {
     if (!user) {
       return navigateTo('/login')
     }
+  }
+
+  if (!auth.isProfileCompleted && to.path !== '/complete-profile') {
+    return navigateTo('/complete-profile')
   }
 })

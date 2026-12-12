@@ -15,6 +15,7 @@ export const useAuthStore = defineStore('auth', {
 
   getters: {
     isAuthenticated: (state) => Boolean(state.token && state.user),
+    isProfileCompleted: (state) => Boolean(state.user?.nim?.trim() && state.user?.study_program?.trim()),
     initials: (state) => {
       const name = state.user?.name?.trim() || 'AC'
       const parts = name.split(/\s+/).filter(Boolean)
@@ -143,6 +144,63 @@ export const useAuthStore = defineStore('auth', {
         })
         this.persistSession(res.data.token, res.data.user, true)
         return res.data.user
+      } finally {
+        this.loading = false
+      }
+    },
+
+    getGoogleRedirectUrl(source: 'login' | 'register' = 'login', remember = true): string {
+      const config = useRuntimeConfig()
+      const baseUrl = String(config.public.apiBaseUrl || '').replace(/\/+$/, '')
+      const params = new URLSearchParams({
+        source,
+        remember: remember ? '1' : '0',
+      })
+      return `${baseUrl}/auth/google/redirect?${params.toString()}`
+    },
+
+    async exchangeGoogleCode(code: string) {
+      const { apiFetch } = useApi()
+      this.loading = true
+      try {
+        const res = await apiFetch<{
+          data: {
+            user: User
+            token: string
+            remember?: boolean
+            is_new_user?: boolean
+          }
+        }>('/auth/google/exchange', {
+          method: 'POST',
+          body: {
+            code,
+            device_name: import.meta.client && window.innerWidth < 768 ? 'mobile-web' : 'desktop-web',
+          },
+          skipAuthRedirect: true,
+        })
+        this.persistSession(res.data.token, res.data.user, res.data.remember ?? true)
+        return res.data
+      } finally {
+        this.loading = false
+      }
+    },
+
+    async completeProfile(payload: {
+      name: string
+      nim: string
+      study_program: string
+      timezone: string
+    }) {
+      const { apiFetch } = useApi()
+      this.loading = true
+      try {
+        const res = await apiFetch<{ data: User }>('/auth/complete-profile', {
+          method: 'POST',
+          body: payload,
+          skipAuthRedirect: true,
+        })
+        this.updateStoredUser(res.data)
+        return res.data
       } finally {
         this.loading = false
       }

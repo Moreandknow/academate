@@ -158,7 +158,15 @@
               class="flex items-center gap-2.5 rounded-xl bg-dc-surface border border-dc-border p-1 lg:pr-3 hover:border-dc-primary/60 transition"
               @click="shell.profileMenuOpen = !shell.profileMenuOpen"
             >
-              <span class="flex h-7 w-7 items-center justify-center rounded-full bg-dc-primary font-bold text-[11px] text-white">
+              <img
+                v-if="auth.user?.avatar_url && !avatarLoadError"
+                :src="auth.user.avatar_url"
+                :alt="auth.user?.name || 'Avatar'"
+                referrerpolicy="no-referrer"
+                class="h-7 w-7 rounded-full object-cover border border-dc-border"
+                @error="avatarLoadError = true"
+              />
+              <span v-else class="flex h-7 w-7 items-center justify-center rounded-full bg-dc-primary font-bold text-[11px] text-white">
                 {{ auth.initials }}
               </span>
               <div class="hidden lg:block text-left leading-tight">
@@ -176,7 +184,7 @@
               <div>
                 <div class="text-sm font-bold text-white truncate">{{ auth.user?.name }}</div>
                 <div class="text-[11px] text-dc-fgMuted font-mono mt-0.5 truncate">
-                  {{ auth.user?.nim }} · {{ auth.user?.study_program }}
+                  {{ auth.user?.nim || 'NIM belum diisi' }} · {{ auth.user?.study_program || 'Prodi belum diisi' }}
                 </div>
               </div>
               <div class="space-y-1.5 pt-1 border-t border-dc-border">
@@ -271,6 +279,14 @@ const shell = useAppShellStore()
 const { tzShortLabel } = useDateTime()
 
 const profileRef = ref<HTMLElement | null>(null)
+const avatarLoadError = ref(false)
+
+watch(
+  () => auth.user?.avatar_url,
+  () => {
+    avatarLoadError.value = false
+  }
+)
 
 const navItems = computed(() => [
   { label: 'Beranda', to: '/dashboard', icon: LayoutGrid },

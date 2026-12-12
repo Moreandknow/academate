@@ -7,7 +7,7 @@ export default defineNuxtRouteMiddleware(async () => {
       await auth.fetchMe()
     }
     if (auth.isAuthenticated) {
-      return navigateTo('/dashboard')
+      return navigateTo(auth.isProfileCompleted ? '/dashboard' : '/complete-profile')
     }
   }
 })

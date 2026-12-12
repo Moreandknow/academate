@@ -4,7 +4,7 @@ export default defineNuxtPlugin(() => {
 
   if (auth.token) {
     void auth.fetchMe().then((user) => {
-      if (user && auth.isAuthenticated) {
+      if (user && auth.isAuthenticated && auth.isProfileCompleted) {
         const shell = useAppShellStore()
         shell.refreshCounts()
       }
