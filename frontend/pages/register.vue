@@ -143,7 +143,17 @@
 
         <label class="inline-flex items-start gap-2.5 text-xs text-dc-body cursor-pointer select-none">
           <input v-model="agreed" type="checkbox" required class="mt-0.5 h-4 w-4 rounded accent-dc-mint" />
-          <span>Saya menyetujui Ketentuan Layanan &amp; Kebijakan Privasi Academate.</span>
+          <span>
+            Saya menyetujui
+            <NuxtLink to="/terms" target="_blank" class="font-semibold text-dc-cyan hover:underline" @click.stop>
+              Ketentuan Layanan
+            </NuxtLink>
+            &amp;
+            <NuxtLink to="/privacy" target="_blank" class="font-semibold text-dc-cyan hover:underline" @click.stop>
+              Kebijakan Privasi
+            </NuxtLink>
+            Academate.
+          </span>
         </label>
 
         <button type="submit" class="dc-btn-primary w-full py-3" :disabled="auth.loading || !agreed">
