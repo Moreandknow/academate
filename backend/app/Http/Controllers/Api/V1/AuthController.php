@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Laravel\Socialite\Contracts\User as SocialiteUserContract;
 use Laravel\Socialite\Facades\Socialite;
 use Throwable;
 
@@ -115,6 +116,19 @@ class AuthController extends Controller
         ]);
     }
 
+    public function googleConfig(): JsonResponse
+    {
+        $clientId = config('services.google.client_id');
+        $enabled = filled($clientId) && filled(config('services.google.client_secret'));
+
+        return response()->json([
+            'data' => [
+                'enabled' => $enabled,
+                'client_id' => $enabled ? (string) $clientId : null,
+            ],
+        ]);
+    }
+
     public function googleRedirect(Request $request): RedirectResponse
     {
         $source = $request->query('source') === 'register' ? 'register' : 'login';
@@ -170,6 +184,105 @@ class AuthController extends Controller
             ]));
         }
 
+        $resolved = $this->resolveOrCreateGoogleUser($googleUser);
+        if (isset($resolved['error'])) {
+            return redirect()->away($this->frontendRedirectUrl($source, [
+                'google_error' => $resolved['error'],
+            ]));
+        }
+
+        $exchangeCode = Str::random(64);
+        Cache::put("google_oauth_exchange:{$exchangeCode}", [
+            'user_id' => $resolved['user']->id,
+            'remember' => (bool) ($stateData['remember'] ?? true),
+            'is_new_user' => $resolved['is_new_user'],
+        ], now()->addMinutes(3));
+
+        return redirect()->away($this->frontendRedirectUrl('auth/google/callback', [
+            'code' => $exchangeCode,
+        ]));
+    }
+
+    public function googleExchange(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string'],
+            'device_name' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $payload = Cache::pull("google_oauth_exchange:{$validated['code']}");
+        if (! is_array($payload) || empty($payload['user_id'])) {
+            throw ValidationException::withMessages([
+                'code' => ['Sesi otorisasi Google tidak valid atau sudah kedaluwarsa. Silakan coba masuk lagi.'],
+            ]);
+        }
+
+        $user = User::find($payload['user_id']);
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'code' => ['Akun Google tidak ditemukan. Silakan coba masuk lagi.'],
+            ]);
+        }
+
+        return $this->issueGoogleAuthResponse(
+            $request,
+            $user,
+            (bool) ($payload['remember'] ?? true),
+            (bool) ($payload['is_new_user'] ?? false),
+            $validated['device_name'] ?? 'desktop-web'
+        );
+    }
+
+    public function googlePopup(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string'],
+            'remember' => ['nullable', 'boolean'],
+            'device_name' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        if (blank(config('services.google.client_id')) || blank(config('services.google.client_secret'))) {
+            throw ValidationException::withMessages([
+                'google' => ['Login dengan Google belum dikonfigurasi pada server.'],
+            ]);
+        }
+
+        try {
+            $googleUser = Socialite::driver('google')
+                ->stateless()
+                ->redirectUrl('postmessage')
+                ->user();
+        } catch (Throwable) {
+            throw ValidationException::withMessages([
+                'google' => ['Gagal memverifikasi akun dengan Google. Silakan coba beberapa saat lagi.'],
+            ]);
+        }
+
+        $resolved = $this->resolveOrCreateGoogleUser($googleUser);
+        if (isset($resolved['error'])) {
+            $message = $resolved['error'] === 'email_unverified'
+                ? 'Email pada akun Google Anda belum terverifikasi. Gunakan akun Google lain yang terverifikasi.'
+                : 'Gagal memverifikasi akun dengan Google. Silakan coba beberapa saat lagi.';
+
+            throw ValidationException::withMessages([
+                'google' => [$message],
+            ]);
+        }
+
+        return $this->issueGoogleAuthResponse(
+            $request,
+            $resolved['user'],
+            (bool) ($validated['remember'] ?? true),
+            $resolved['is_new_user'],
+            $validated['device_name'] ?? 'desktop-web'
+        );
+    }
+
+    /**
+     * @return array{user?: User, is_new_user?: bool, error?: string}
+     */
+    private function resolveOrCreateGoogleUser(SocialiteUserContract $googleUser): array
+    {
         $googleId = trim((string) $googleUser->getId());
         $email = strtolower(trim((string) $googleUser->getEmail()));
         $name = Str::limit(trim((string) ($googleUser->getName() ?: $googleUser->getNickname() ?: 'Pengguna Google')), 255, '');
@@ -182,15 +295,11 @@ class AuthController extends Controller
             : true;
 
         if ($googleId === '' || $email === '') {
-            return redirect()->away($this->frontendRedirectUrl($source, [
-                'google_error' => 'oauth_failed',
-            ]));
+            return ['error' => 'oauth_failed'];
         }
 
         if (! $emailVerified) {
-            return redirect()->away($this->frontendRedirectUrl($source, [
-                'google_error' => 'email_unverified',
-            ]));
+            return ['error' => 'email_unverified'];
         }
 
         $result = DB::transaction(function () use ($googleId, $email, $name, $avatarUrl) {
@@ -243,51 +352,21 @@ class AuthController extends Controller
         });
 
         if (! $result) {
-            return redirect()->away($this->frontendRedirectUrl($source, [
-                'google_error' => 'oauth_failed',
-            ]));
+            return ['error' => 'oauth_failed'];
         }
 
-        $exchangeCode = Str::random(64);
-        Cache::put("google_oauth_exchange:{$exchangeCode}", [
-            'user_id' => $result['user']->id,
-            'remember' => (bool) ($stateData['remember'] ?? true),
-            'is_new_user' => $result['is_new_user'],
-        ], now()->addMinutes(3));
-
-        return redirect()->away($this->frontendRedirectUrl('auth/google/callback', [
-            'code' => $exchangeCode,
-        ]));
+        return $result;
     }
 
-    public function googleExchange(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'code' => ['required', 'string'],
-            'device_name' => ['nullable', 'string', 'max:100'],
-        ]);
-
-        $payload = Cache::pull("google_oauth_exchange:{$validated['code']}");
-        if (! is_array($payload) || empty($payload['user_id'])) {
-            throw ValidationException::withMessages([
-                'code' => ['Sesi otorisasi Google tidak valid atau sudah kedaluwarsa. Silakan coba masuk lagi.'],
-            ]);
-        }
-
-        $user = User::find($payload['user_id']);
-        if (! $user) {
-            throw ValidationException::withMessages([
-                'code' => ['Akun Google tidak ditemukan. Silakan coba masuk lagi.'],
-            ]);
-        }
-
-        $remember = (bool) ($payload['remember'] ?? true);
+    private function issueGoogleAuthResponse(
+        Request $request,
+        User $user,
+        bool $remember,
+        bool $isNewUser,
+        string $deviceName
+    ): JsonResponse {
         $expiresAt = $remember ? now()->addDays(30) : now()->addDays(7);
-        $token = $user->createToken(
-            $validated['device_name'] ?? 'desktop-web',
-            ['*'],
-            $expiresAt
-        )->plainTextToken;
+        $token = $user->createToken($deviceName, ['*'], $expiresAt)->plainTextToken;
 
         $this->recordAuthLog($request, 'login', $user->email, $user->id);
 
@@ -299,7 +378,7 @@ class AuthController extends Controller
                 'token_type' => 'Bearer',
                 'expires_at' => $expiresAt->toISOString(),
                 'remember' => $remember,
-                'is_new_user' => (bool) ($payload['is_new_user'] ?? false),
+                'is_new_user' => $isNewUser,
             ],
         ]);
     }

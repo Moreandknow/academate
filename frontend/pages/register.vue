@@ -17,7 +17,7 @@
       <CommonErrorAlert :title="generalErrorTitle" :message="generalError" @dismiss="generalError = ''" />
 
       <div class="space-y-3">
-        <AuthGoogleAuthButton source="register" label="Daftar dengan Google" />
+        <AuthGoogleAuthButton source="register" label="Daftar dengan Google" @error="onGoogleError" />
         <p class="text-center text-[11px] text-dc-fgMuted">
           Cukup 1 klik untuk membuat akun, lalu lengkapi NIM &amp; program studi Anda.
         </p>
@@ -209,6 +209,15 @@ useGoogleOAuthQueryError((message) => {
   generalErrorTitle.value = 'Daftar dengan Google Gagal'
   generalError.value = message
 })
+
+function onGoogleError(message: string) {
+  if (!message) {
+    generalError.value = ''
+    return
+  }
+  generalErrorTitle.value = 'Daftar dengan Google Gagal'
+  generalError.value = message
+}
 
 async function submit() {
   generalError.value = ''

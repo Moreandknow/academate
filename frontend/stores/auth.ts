@@ -11,6 +11,8 @@ export const useAuthStore = defineStore('auth', {
     user: null as User | null,
     initialized: false,
     loading: false,
+    googleClientId: null as string | null,
+    googleConfigLoaded: false,
   }),
 
   getters: {
@@ -157,6 +159,48 @@ export const useAuthStore = defineStore('auth', {
         remember: remember ? '1' : '0',
       })
       return `${baseUrl}/auth/google/redirect?${params.toString()}`
+    },
+
+    async fetchGoogleConfig(): Promise<string | null> {
+      if (this.googleConfigLoaded) return this.googleClientId
+      const { apiFetch } = useApi()
+      try {
+        const res = await apiFetch<{ data: { enabled: boolean; client_id: string | null } }>('/auth/google/config', {
+          skipAuthRedirect: true,
+        })
+        this.googleClientId = res.data.enabled && res.data.client_id ? res.data.client_id : null
+        this.googleConfigLoaded = true
+        return this.googleClientId
+      } catch {
+        return null
+      }
+    },
+
+    async loginWithGooglePopupCode(code: string, remember = true) {
+      const { apiFetch } = useApi()
+      this.loading = true
+      try {
+        const res = await apiFetch<{
+          data: {
+            user: User
+            token: string
+            remember?: boolean
+            is_new_user?: boolean
+          }
+        }>('/auth/google/popup', {
+          method: 'POST',
+          body: {
+            code,
+            remember,
+            device_name: import.meta.client && window.innerWidth < 768 ? 'mobile-web' : 'desktop-web',
+          },
+          skipAuthRedirect: true,
+        })
+        this.persistSession(res.data.token, res.data.user, res.data.remember ?? remember)
+        return res.data
+      } finally {
+        this.loading = false
+      }
     },
 
     async exchangeGoogleCode(code: string) {
