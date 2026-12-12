@@ -269,9 +269,13 @@
 
     <!-- Footer -->
     <footer class="relative z-10 border-t border-white/10 py-6">
-      <div class="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-dc-fgMuted">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-dc-fgMuted">
         <span class="font-bold text-white">Academate — Make Your Academic Life Easier!</span>
-        <span>© 2026 Academate • Dibuat oleh Kelompok 6 untuk mahasiswa Indonesia</span>
+        <div class="flex flex-wrap items-center justify-center gap-4">
+          <NuxtLink to="/privacy" class="hover:text-white transition">Kebijakan Privasi</NuxtLink>
+          <NuxtLink to="/terms" class="hover:text-white transition">Ketentuan Layanan</NuxtLink>
+          <span>© 2026 Academate • Dibuat oleh Kelompok 6 untuk mahasiswa Indonesia</span>
+        </div>
       </div>
     </footer>
   </div>
