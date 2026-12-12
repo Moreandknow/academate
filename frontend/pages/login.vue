@@ -89,7 +89,7 @@
         <div class="flex-grow border-t border-dc-border" />
       </div>
 
-      <AuthGoogleAuthButton source="login" :remember="form.remember" label="Masuk dengan Google" />
+      <AuthGoogleAuthButton source="login" :remember="form.remember" label="Masuk dengan Google" @error="onGoogleError" />
 
       <p class="text-center text-xs text-dc-fgMuted">
         Belum punya akun?
@@ -127,6 +127,15 @@ useGoogleOAuthQueryError((message) => {
   generalErrorTitle.value = 'Masuk dengan Google Gagal'
   generalError.value = message
 })
+
+function onGoogleError(message: string) {
+  if (!message) {
+    generalError.value = ''
+    return
+  }
+  generalErrorTitle.value = 'Masuk dengan Google Gagal'
+  generalError.value = message
+}
 
 async function submit() {
   generalError.value = ''

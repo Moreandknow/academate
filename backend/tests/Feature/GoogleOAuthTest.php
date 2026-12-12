@@ -285,4 +285,66 @@ class GoogleOAuthTest extends TestCase
             'email' => 'unverified@gmail.com',
         ]);
     }
+
+    public function test_google_config_endpoint_reflects_configured_credentials(): void
+    {
+        $this->getJson('/api/v1/auth/google/config')
+            ->assertOk()
+            ->assertJsonPath('data.enabled', true)
+            ->assertJsonPath('data.client_id', 'test-google-client-id');
+
+        config(['services.google.client_secret' => null]);
+
+        $this->getJson('/api/v1/auth/google/config')
+            ->assertOk()
+            ->assertJsonPath('data.enabled', false)
+            ->assertJsonPath('data.client_id', null);
+    }
+
+    public function test_google_popup_endpoint_exchanges_code_for_new_and_existing_users(): void
+    {
+        $newGoogleUser = SocialiteUser::fake([
+            'id' => 'google-popup-101',
+            'name' => 'Nadia Popup',
+            'email' => 'nadia.popup@gmail.com',
+            'avatar' => 'https://lh3.googleusercontent.com/a/nadia-avatar',
+            'email_verified' => true,
+        ]);
+
+        Socialite::fake('google', $newGoogleUser);
+
+        $this->postJson('/api/v1/auth/google/popup', [
+            'code' => 'gis-popup-auth-code',
+            'remember' => false,
+            'device_name' => 'desktop-web',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.is_new_user', true)
+            ->assertJsonPath('data.remember', false)
+            ->assertJsonPath('data.user.email', 'nadia.popup@gmail.com')
+            ->assertJsonPath('data.user.profile_completed', false)
+            ->assertJsonPath('data.user.has_google', true)
+            ->assertJsonPath('data.user.has_password', false);
+
+        $this->assertDatabaseHas('auth_logs', [
+            'email' => 'nadia.popup@gmail.com',
+            'event' => 'login',
+        ]);
+
+        // Unverified Google email is rejected with 422
+        $unverified = SocialiteUser::fake([
+            'id' => 'google-popup-unverified',
+            'name' => 'Unverified',
+            'email' => 'bad@gmail.com',
+            'email_verified' => false,
+        ]);
+
+        Socialite::fake('google', $unverified);
+
+        $this->postJson('/api/v1/auth/google/popup', [
+            'code' => 'gis-unverified-code',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['google']);
+    }
 }

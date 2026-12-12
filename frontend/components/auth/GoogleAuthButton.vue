@@ -2,10 +2,10 @@
   <button
     type="button"
     class="dc-btn-secondary w-full py-2.5 text-xs sm:text-sm font-semibold border-dc-border hover:border-dc-primary/60"
-    :disabled="disabled || redirecting"
+    :disabled="disabled || busy"
     @click="handleClick"
   >
-    <Loader2 v-if="redirecting" class="h-4 w-4 animate-spin" />
+    <Loader2 v-if="busy" class="h-4 w-4 animate-spin" />
     <svg
       v-else
       class="h-4 w-4 shrink-0"
@@ -29,12 +29,14 @@
         d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
       />
     </svg>
-    <span>{{ redirecting ? 'Mengalihkan ke Google...' : label }}</span>
+    <span>{{ busy ? busyLabel : label }}</span>
   </button>
 </template>
 
 <script setup lang="ts">
 import { Loader2 } from 'lucide-vue-next'
+import { extractApiError } from '~/composables/useApi'
+import { loadGoogleOAuth2Client, type GoogleCodeClient } from '~/composables/useGoogleOAuth'
 
 const props = withDefaults(
   defineProps<{
@@ -50,13 +52,89 @@ const props = withDefaults(
   }
 )
 
-const auth = useAuthStore()
-const redirecting = ref(false)
+const emit = defineEmits<{
+  error: [message: string]
+}>()
 
-function handleClick() {
-  if (redirecting.value || props.disabled) return
-  redirecting.value = true
+const auth = useAuthStore()
+const toast = useToast()
+
+const busy = ref(false)
+const busyLabel = ref('Menghubungkan ke Google...')
+const codeClient = ref<GoogleCodeClient | null>(null)
+
+function fallbackRedirect() {
+  busyLabel.value = 'Mengalihkan ke Google...'
   const url = auth.getGoogleRedirectUrl(props.source, props.remember)
   window.location.assign(url)
+}
+
+async function handlePopupCode(code: string) {
+  busyLabel.value = 'Memverifikasi akun Google...'
+  try {
+    await auth.loginWithGooglePopupCode(code, props.remember)
+
+    if (!auth.isProfileCompleted) {
+      toast.info('Akun Google terhubung! Lengkapi NIM dan program studi Anda untuk melanjutkan.')
+      await navigateTo('/complete-profile', { replace: true })
+      return
+    }
+
+    toast.success('Berhasil masuk ke Academate.')
+    await navigateTo('/dashboard', { replace: true })
+  } catch (err: unknown) {
+    emit('error', extractApiError(err, 'Gagal masuk dengan Google. Silakan coba beberapa saat lagi.').message)
+    busy.value = false
+  }
+}
+
+onMounted(async () => {
+  const [clientId, oauth2] = await Promise.all([
+    auth.fetchGoogleConfig(),
+    loadGoogleOAuth2Client(),
+  ])
+
+  if (!clientId || !oauth2) return
+
+  codeClient.value = oauth2.initCodeClient({
+    client_id: clientId,
+    scope: 'openid email profile',
+    ux_mode: 'popup',
+    prompt: 'select_account',
+    callback: (response) => {
+      if (response.error || !response.code) {
+        if (response.error === 'access_denied') {
+          emit('error', 'Proses otorisasi dengan Google dibatalkan.')
+        } else {
+          emit('error', 'Gagal memverifikasi akun dengan Google. Silakan coba lagi.')
+        }
+        busy.value = false
+        return
+      }
+
+      void handlePopupCode(response.code)
+    },
+    error_callback: (err) => {
+      if (err.type === 'popup_failed_to_open') {
+        fallbackRedirect()
+        return
+      }
+      busy.value = false
+    },
+  })
+})
+
+function handleClick() {
+  if (busy.value || props.disabled) return
+  emit('error', '')
+  busy.value = true
+
+  if (codeClient.value) {
+    busyLabel.value = 'Menunggu pilihan akun Google...'
+    codeClient.value.requestCode()
+    return
+  }
+
+  fallbackRedirect()
 }
 </script>
