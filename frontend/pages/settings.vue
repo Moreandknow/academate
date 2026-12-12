@@ -67,14 +67,34 @@
           </div>
 
           <div class="dc-subcard rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white">Koneksi Akun Google</div>
+              <div class="text-[11px] text-dc-fgMuted mt-0.5 truncate">
+                {{
+                  auth.user?.has_google
+                    ? `Terhubung dengan Google (${auth.user?.email})`
+                    : 'Akun ini saat ini menggunakan login email dan kata sandi'
+                }}
+              </div>
+            </div>
+            <CommonStatusBadge :variant="auth.user?.has_google ? 'mint' : 'neutral'" class="self-start sm:self-auto shrink-0">
+              {{ auth.user?.has_google ? 'Terhubung' : 'Belum Terhubung' }}
+            </CommonStatusBadge>
+          </div>
+
+          <div class="dc-subcard rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div class="text-xs font-bold text-white">Kata Sandi Akun</div>
               <div class="text-[11px] text-dc-fgMuted mt-0.5">
-                Terakhir diperbarui {{ formatRelativeTime(auth.user?.password_changed_at) }}
+                {{
+                  hasPassword
+                    ? `Terakhir diperbarui ${formatRelativeTime(auth.user?.password_changed_at)}`
+                    : 'Belum diatur (saat ini login melalui Google)'
+                }}
               </div>
             </div>
             <button type="button" class="dc-btn-secondary py-2 px-3.5 text-xs shrink-0" @click="passwordModalOpen = true">
-              Ubah Kata Sandi
+              {{ hasPassword ? 'Ubah Kata Sandi' : 'Buat Kata Sandi' }}
             </button>
           </div>
         </section>
@@ -268,12 +288,12 @@
       </section>
     </div>
 
-    <!-- Modal Ubah Kata Sandi -->
-    <CommonBaseModal v-model="passwordModalOpen" title="Ubah Kata Sandi" size="sm">
+    <!-- Modal Ubah / Buat Kata Sandi -->
+    <CommonBaseModal v-model="passwordModalOpen" :title="hasPassword ? 'Ubah Kata Sandi' : 'Buat Kata Sandi'" size="sm">
       <form class="space-y-4" @submit.prevent="submitPassword">
         <CommonErrorAlert :title="passErrorTitle" :message="passError" @dismiss="passError = ''" />
 
-        <div class="space-y-1.5">
+        <div v-if="hasPassword" class="space-y-1.5">
           <label class="block text-xs font-semibold text-dc-body">Kata Sandi Saat Ini *</label>
           <input v-model="passForm.current_password" type="password" required :class="['dc-input', passFieldErrors.current_password ? 'dc-input-error' : '']" />
           <p v-if="passFieldErrors.current_password" class="text-[11px] text-red-300">
@@ -296,7 +316,7 @@
           <button type="button" class="dc-btn-secondary" @click="passwordModalOpen = false">Batal</button>
           <button type="submit" class="dc-btn-primary" :disabled="savingPass">
             <Loader2 v-if="savingPass" class="h-4 w-4 animate-spin" />
-            <span>Perbarui Kata Sandi</span>
+            <span>{{ hasPassword ? 'Perbarui Kata Sandi' : 'Simpan Kata Sandi' }}</span>
           </button>
         </div>
       </form>
@@ -347,6 +367,7 @@ const profile = reactive({
 
 const savingProfile = ref(false)
 const fieldErrors = ref<Record<string, string>>({})
+const hasPassword = computed(() => auth.user?.has_password !== false)
 
 const passwordModalOpen = ref(false)
 const savingPass = ref(false)
@@ -376,9 +397,9 @@ async function fetchProfile() {
     const res = await apiFetch<{ data: User }>('/user/profile')
     auth.updateStoredUser(res.data)
     profile.name = res.data.name
-    profile.nim = res.data.nim
+    profile.nim = res.data.nim || ''
     profile.email = res.data.email
-    profile.study_program = res.data.study_program
+    profile.study_program = res.data.study_program || ''
     profile.timezone = res.data.timezone || 'Asia/Jakarta'
   } catch {
     // fallback to cached user
@@ -415,17 +436,24 @@ async function submitPassword() {
   }
   savingPass.value = true
   try {
-    const res = await apiFetch<{ data: { password_changed_at: string } }>('/user/password', {
+    const body = hasPassword.value
+      ? passForm
+      : {
+          password: passForm.password,
+          password_confirmation: passForm.password_confirmation,
+        }
+    const res = await apiFetch<{ message?: string; data: { password_changed_at: string; has_password?: boolean } }>('/user/password', {
       method: 'PUT',
-      body: passForm,
+      body,
     })
     if (auth.user) {
       auth.updateStoredUser({
         ...auth.user,
+        has_password: res.data.has_password ?? true,
         password_changed_at: res.data.password_changed_at,
       })
     }
-    toast.success('Kata sandi berhasil diperbarui.')
+    toast.success(res.message || 'Kata sandi berhasil diperbarui.')
     passwordModalOpen.value = false
     passForm.current_password = ''
     passForm.password = ''

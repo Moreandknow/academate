@@ -46,7 +46,7 @@ export const useAppShellStore = defineStore('appShell', {
 
     async refreshCounts() {
       const auth = useAuthStore()
-      if (!auth.isAuthenticated) return
+      if (!auth.isAuthenticated || !auth.isProfileCompleted) return
       const { apiFetch } = useApi()
       try {
         const res = await apiFetch<{ data: DashboardSummary }>('/dashboard/summary')

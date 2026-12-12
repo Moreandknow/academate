@@ -15,7 +15,7 @@ class ProfileController extends Controller
 {
     public function show(Request $request): JsonResponse
     {
-        $user = $request->user()->load('telegramConnection');
+        $user = $request->user()->load('telegramConnection')->withAuthAttributes();
 
         return response()->json([
             'data' => $user,
@@ -26,35 +26,57 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => strtolower(trim($request->input('email')))]);
+        }
+
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'nim' => ['sometimes', 'required', 'string', 'max:30', Rule::unique('users', 'nim')->ignore($user->id)],
-            'study_program' => ['sometimes', 'required', 'string', 'max:100'],
+            'nim' => [
+                blank($user->nim) ? 'required' : 'sometimes',
+                'required',
+                'string',
+                'max:30',
+                Rule::unique('users', 'nim')->ignore($user->id),
+            ],
+            'study_program' => [
+                blank($user->study_program) ? 'required' : 'sometimes',
+                'required',
+                'string',
+                'max:100',
+            ],
             'email' => ['sometimes', 'required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'timezone' => ['sometimes', 'required', 'string', Rule::in(['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'])],
-            'avatar_url' => ['nullable', 'string', 'max:255'],
+            'avatar_url' => ['nullable', 'string', 'max:500'],
         ]);
 
         $user->update($validated);
 
         return response()->json([
             'message' => 'Profil berhasil diperbarui.',
-            'data' => $user->fresh()->load('telegramConnection'),
+            'data' => $user->fresh()->load('telegramConnection')->withAuthAttributes(),
         ]);
     }
 
     public function updatePassword(Request $request): JsonResponse
     {
         $user = $request->user();
+        $hasExistingPassword = filled($user->password);
 
-        $validated = $request->validate([
-            'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
-        ]);
+        if ($hasExistingPassword) {
+            $validated = $request->validate([
+                'current_password' => ['required', 'string'],
+                'password' => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
+            ]);
 
-        if (! Hash::check($validated['current_password'], $user->password)) {
-            throw ValidationException::withMessages([
-                'current_password' => ['Kata sandi saat ini tidak sesuai.'],
+            if (! Hash::check($validated['current_password'], $user->password)) {
+                throw ValidationException::withMessages([
+                    'current_password' => ['Kata sandi saat ini tidak sesuai.'],
+                ]);
+            }
+        } else {
+            $validated = $request->validate([
+                'password' => ['required', 'string', 'min:8', 'confirmed'],
             ]);
         }
 
@@ -73,9 +95,10 @@ class ProfileController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Kata sandi berhasil diperbarui.',
+            'message' => $hasExistingPassword ? 'Kata sandi berhasil diperbarui.' : 'Kata sandi berhasil dibuat.',
             'data' => [
                 'password_changed_at' => $user->password_changed_at?->toISOString(),
+                'has_password' => true,
             ],
         ]);
     }

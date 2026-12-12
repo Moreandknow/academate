@@ -740,7 +740,7 @@
                   <span v-if="m.user_id === auth.user?.id" class="text-dc-cyan">(Anda)</span>
                 </div>
                 <div class="font-mono text-[11px] text-dc-fgMuted truncate">
-                  {{ m.nim }} · {{ m.email }}
+                  {{ m.nim || '—' }} · {{ m.email }}
                 </div>
               </div>
             </div>

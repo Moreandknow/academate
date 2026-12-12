@@ -83,6 +83,14 @@
         </button>
       </form>
 
+      <div class="relative flex items-center py-0.5">
+        <div class="flex-grow border-t border-dc-border" />
+        <span class="mx-3 shrink-0 text-[11px] font-medium text-dc-fgMuted">atau</span>
+        <div class="flex-grow border-t border-dc-border" />
+      </div>
+
+      <AuthGoogleAuthButton source="login" :remember="form.remember" label="Masuk dengan Google" />
+
       <p class="text-center text-xs text-dc-fgMuted">
         Belum punya akun?
         <NuxtLink to="/register" class="font-semibold text-dc-cyan hover:underline">Daftar Sekarang</NuxtLink>
@@ -94,6 +102,7 @@
 <script setup lang="ts">
 import { Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-vue-next'
 import { extractApiError } from '~/composables/useApi'
+import { useGoogleOAuthQueryError } from '~/composables/useGoogleOAuth'
 
 definePageMeta({
   layout: 'auth',
@@ -113,6 +122,11 @@ const showPassword = ref(false)
 const generalError = ref('')
 const generalErrorTitle = ref('Masuk Gagal')
 const fieldErrors = ref<Record<string, string>>({})
+
+useGoogleOAuthQueryError((message) => {
+  generalErrorTitle.value = 'Masuk dengan Google Gagal'
+  generalError.value = message
+})
 
 async function submit() {
   generalError.value = ''

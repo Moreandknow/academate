@@ -26,7 +26,7 @@
             <div class="min-w-0">
               <div class="text-xs font-bold text-white truncate">{{ cand.name }}</div>
               <div class="font-mono text-[10px] text-dc-fgMuted truncate">
-                {{ cand.nim }}{{ cand.study_program ? ` · ${cand.study_program}` : '' }}
+                {{ cand.nim || '—' }}{{ cand.study_program ? ` · ${cand.study_program}` : '' }}
               </div>
             </div>
             <button
@@ -70,7 +70,7 @@
                   <span v-if="m.user_id === auth.user?.id" class="text-dc-cyan">(Anda)</span>
                 </div>
                 <div class="font-mono text-[10px] text-dc-fgMuted truncate">
-                  {{ m.user?.nim }}{{ m.user?.study_program ? ` · ${m.user.study_program}` : '' }}
+                  {{ m.user?.nim || '—' }}{{ m.user?.study_program ? ` · ${m.user.study_program}` : '' }}
                 </div>
               </div>
             </div>
@@ -131,8 +131,8 @@ interface MemberItem {
 interface Candidate {
   id: number
   name: string
-  nim: string
-  study_program: string
+  nim: string | null
+  study_program: string | null
   avatar_url: string | null
 }
 

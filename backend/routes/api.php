@@ -31,14 +31,27 @@ Route::prefix('v1')->group(function () {
         Route::post('/login', [AuthController::class, 'login']);
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
         Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+        Route::get('/google/redirect', [AuthController::class, 'googleRedirect']);
+        Route::get('/google/callback', [AuthController::class, 'googleCallback']);
+        Route::post('/google/exchange', [AuthController::class, 'googleExchange']);
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
             Route::post('/logout', [AuthController::class, 'logout']);
+            Route::post('/complete-profile', [AuthController::class, 'completeProfile']);
         });
     });
 
     Route::middleware('auth:sanctum')->group(function () {
+        Route::prefix('user')->group(function () {
+            Route::get('/profile', [ProfileController::class, 'show']);
+            Route::put('/profile', [ProfileController::class, 'update']);
+            Route::put('/password', [ProfileController::class, 'updatePassword']);
+            Route::get('/memberships', [ProfileController::class, 'memberships'])->middleware('profile.completed');
+        });
+    });
+
+    Route::middleware(['auth:sanctum', 'profile.completed'])->group(function () {
         Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
         Route::get('/search', [SearchController::class, 'index']);
 
@@ -54,13 +67,6 @@ Route::prefix('v1')->group(function () {
             Route::put('/preferences', [TelegramController::class, 'updatePreferences']);
             Route::post('/test', [TelegramController::class, 'sendTest']);
             Route::delete('/disconnect', [TelegramController::class, 'disconnect']);
-        });
-
-        Route::prefix('user')->group(function () {
-            Route::get('/profile', [ProfileController::class, 'show']);
-            Route::put('/profile', [ProfileController::class, 'update']);
-            Route::put('/password', [ProfileController::class, 'updatePassword']);
-            Route::get('/memberships', [ProfileController::class, 'memberships']);
         });
 
         Route::prefix('classrooms')->group(function () {

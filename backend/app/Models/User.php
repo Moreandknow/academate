@@ -26,6 +26,7 @@ use Laravel\Sanctum\HasApiTokens;
 #[Hidden([
     'password',
     'remember_token',
+    'google_id',
 ])]
 class User extends Authenticatable
 {
@@ -42,6 +43,31 @@ class User extends Authenticatable
             'password_changed_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function hasCompletedProfile(): bool
+    {
+        return filled($this->nim) && filled($this->study_program);
+    }
+
+    public function getHasPasswordAttribute(): bool
+    {
+        return filled($this->attributes['password'] ?? null);
+    }
+
+    public function getHasGoogleAttribute(): bool
+    {
+        return filled($this->attributes['google_id'] ?? null);
+    }
+
+    public function getProfileCompletedAttribute(): bool
+    {
+        return $this->hasCompletedProfile();
+    }
+
+    public function withAuthAttributes(): self
+    {
+        return $this->append(['has_password', 'has_google', 'profile_completed']);
     }
 
     public function ownedClasses(): HasMany

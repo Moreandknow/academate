@@ -17,13 +17,16 @@ export interface TelegramConnection {
 export interface User {
   id: number
   name: string
-  nim: string
-  study_program: string
+  nim: string | null
+  study_program: string | null
   email: string
   timezone: IndonesianTimezone | string
   avatar_url: string | null
   email_verified_at: string | null
   password_changed_at: string | null
+  has_password?: boolean
+  has_google?: boolean
+  profile_completed?: boolean
   created_at: string
   updated_at: string
   telegram_connection?: TelegramConnection | null
