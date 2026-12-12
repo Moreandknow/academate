@@ -69,7 +69,7 @@ jobs:
           DB_USERNAME: root
           DB_PASSWORD: root
         run: |
-          php -r "(new PDO('mysql:host=127.0.0.1;port=3306', 'root', 'root'))->exec('SET GLOBAL log_bin_trust_function_creators = 1');"
+          php -r "\$pdo = new PDO('mysql:host=127.0.0.1;port=3306', 'root', 'root'); \$pdo->exec('SET GLOBAL log_bin_trust_function_creators = 1'); \$pdo->exec('ALTER DATABASE academate_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');"
           php artisan test --filter=MySqlSchemaIntegrationTest
 
       - name: Setup Node.js 22
