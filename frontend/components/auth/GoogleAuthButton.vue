@@ -61,15 +61,30 @@ const toast = useToast()
 
 const busy = ref(false)
 const busyLabel = ref('Menghubungkan ke Google...')
-const codeClient = ref<GoogleCodeClient | null>(null)
+let codeClient: GoogleCodeClient | null = null
+let safetyTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearSafetyTimer() {
+  if (safetyTimer) {
+    clearTimeout(safetyTimer)
+    safetyTimer = null
+  }
+}
+
+function resetBusy() {
+  clearSafetyTimer()
+  busy.value = false
+}
 
 function fallbackRedirect() {
+  clearSafetyTimer()
   busyLabel.value = 'Mengalihkan ke Google...'
   const url = auth.getGoogleRedirectUrl(props.source, props.remember)
   window.location.assign(url)
 }
 
 async function handlePopupCode(code: string) {
+  clearSafetyTimer()
   busyLabel.value = 'Memverifikasi akun Google...'
   try {
     await auth.loginWithGooglePopupCode(code, props.remember)
@@ -84,7 +99,7 @@ async function handlePopupCode(code: string) {
     await navigateTo('/dashboard', { replace: true })
   } catch (err: unknown) {
     emit('error', extractApiError(err, 'Gagal masuk dengan Google. Silakan coba beberapa saat lagi.').message)
-    busy.value = false
+    resetBusy()
   }
 }
 
@@ -96,11 +111,11 @@ onMounted(async () => {
 
   if (!clientId || !oauth2) return
 
-  codeClient.value = oauth2.initCodeClient({
+  codeClient = oauth2.initCodeClient({
     client_id: clientId,
     scope: 'openid email profile',
     ux_mode: 'popup',
-    prompt: 'select_account',
+    select_account: true,
     callback: (response) => {
       if (response.error || !response.code) {
         if (response.error === 'access_denied') {
@@ -108,7 +123,7 @@ onMounted(async () => {
         } else {
           emit('error', 'Gagal memverifikasi akun dengan Google. Silakan coba lagi.')
         }
-        busy.value = false
+        resetBusy()
         return
       }
 
@@ -119,9 +134,17 @@ onMounted(async () => {
         fallbackRedirect()
         return
       }
-      busy.value = false
+      if (err.type !== 'popup_closed') {
+        emit('error', 'Gagal membuka jendela login Google. Silakan coba lagi.')
+      }
+      resetBusy()
     },
   })
+})
+
+onBeforeUnmount(() => {
+  clearSafetyTimer()
+  codeClient = null
 })
 
 function handleClick() {
@@ -129,9 +152,19 @@ function handleClick() {
   emit('error', '')
   busy.value = true
 
-  if (codeClient.value) {
+  if (codeClient) {
     busyLabel.value = 'Menunggu pilihan akun Google...'
-    codeClient.value.requestCode()
+    clearSafetyTimer()
+    safetyTimer = setTimeout(() => {
+      if (busy.value && busyLabel.value === 'Menunggu pilihan akun Google...') {
+        resetBusy()
+      }
+    }, 45000)
+    try {
+      codeClient.requestCode()
+    } catch {
+      fallbackRedirect()
+    }
     return
   }
 
