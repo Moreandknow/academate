@@ -4,7 +4,21 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'README.md'
+      - 'README.id.md'
+      - 'backend/README.md'
+      - 'frontend/README.md'
+      - 'docs/**'
+      - 'deploy/README.md'
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -13,6 +27,20 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: academate_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+          --health-start-period=20s
     steps:
       - uses: actions/checkout@v4
 
@@ -31,6 +59,19 @@ jobs:
           php artisan key:generate
           php artisan test
 
+      - name: Run MySQL 8.0 schema integration tests
+        working-directory: backend
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: academate_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+        run: |
+          php -r "\$pdo = new PDO('mysql:host=127.0.0.1;port=3306', 'root', 'root'); \$pdo->exec('SET GLOBAL log_bin_trust_function_creators = 1'); \$pdo->exec('ALTER DATABASE academate_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');"
+          php artisan test --filter=MySqlSchemaIntegrationTest
+
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -38,14 +79,18 @@ jobs:
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install frontend dependencies and typecheck
+      - name: Install frontend dependencies, typecheck, and verify build
         working-directory: frontend
+        env:
+          NUXT_PUBLIC_API_BASE_URL: https://api.academate.my.id/api/v1
         run: |
           npm ci --no-audit --no-fund
           npm run typecheck
+          npm run generate
 
   build-and-push:
     needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -91,6 +136,7 @@ jobs:
 
   deploy:
     needs: build-and-push
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Check deployment secrets
@@ -122,9 +168,9 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
 
-      - name: Sync production compose file
+      - name: Sync production compose and helper scripts
         if: steps.check.outputs.ready == 'true'
-        run: scp docker-compose.prod.yml "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/academate/docker-compose.prod.yml"
+        run: scp docker-compose.prod.yml deploy/backup-mysql.sh "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/academate/"
 
       - name: Deploy containers on VPS
         if: steps.check.outputs.ready == 'true'
@@ -139,6 +185,7 @@ jobs:
           read -r TOKEN
           printf '%s\n' "$TOKEN" | docker login ghcr.io --username "__ACTOR__" --password-stdin
           cd /opt/academate
+          chmod +x /opt/academate/backup-mysql.sh
           docker compose -f docker-compose.prod.yml pull backend frontend scheduler </dev/null
           docker compose -f docker-compose.prod.yml up -d --remove-orphans </dev/null
           docker logout ghcr.io >/dev/null 2>&1 || true
