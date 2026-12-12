@@ -20,7 +20,7 @@ interface GoogleAccountsOAuth2 {
     client_id: string
     scope: string
     ux_mode: 'popup' | 'redirect'
-    prompt?: string
+    select_account?: boolean
     callback: (response: GoogleCodeResponse) => void
     error_callback?: (error: GooglePopupError) => void
   }) => GoogleCodeClient
